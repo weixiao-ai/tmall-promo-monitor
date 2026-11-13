@@ -1,0 +1,111 @@
+{
+  "database": "tmall_promo_monitor_test",
+  "created": false,
+  "inserted": {
+    "shops": 0,
+    "products": 0,
+    "variants": 0,
+    "snapshots": 4,
+    "image_assets": 0,
+    "snapshot_images": 0,
+    "offers": 0,
+    "image_blobs": 0,
+    "image_archive_attempts": 0
+  },
+  "retry_inserted": 0,
+  "counts": {
+    "shops": 1,
+    "products": 1,
+    "variants": 4,
+    "snapshots": 9,
+    "image_assets": 9,
+    "snapshot_images": 15,
+    "offers": 10,
+    "image_blobs": 9,
+    "image_archive_attempts": 15
+  },
+  "observations": [
+    {
+      "observation_id": "pilot-20261113-5947899423610",
+      "sku_id": "5947899423610",
+      "variant_name": "【三步紧致抗老】大红瓶水乳+精华",
+      "before_price_fen": 63900,
+      "displayed_price_fen": 56232,
+      "estimated_coupon_price_fen": 50232,
+      "observed_at": "2026-11-13T08:32:54.099Z"
+    },
+    {
+      "observation_id": "pilot-20261113-5965926491502",
+      "sku_id": "5965926491502",
+      "variant_name": "【四步全套抗老】大红瓶水乳+面霜+眼霜",
+      "before_price_fen": 85100,
+      "displayed_price_fen": 74888,
+      "estimated_coupon_price_fen": null,
+      "observed_at": "2026-11-13T08:33:32.059Z"
+    },
+    {
+      "observation_id": "pilot-20261113-6119985088923",
+      "sku_id": "6119985088923",
+      "variant_name": "【四步高能抗老】大红瓶水乳+面霜+精华",
+      "before_price_fen": 85100,
+      "displayed_price_fen": 74888,
+      "estimated_coupon_price_fen": null,
+      "observed_at": "2026-11-13T08:33:40.690Z"
+    },
+    {
+      "observation_id": "pilot-20261113-5855455561209",
+      "sku_id": "5855455561209",
+      "variant_name": "【三步滋润抗老】大红瓶水乳+面霜",
+      "before_price_fen": 64900,
+      "displayed_price_fen": 57112,
+      "estimated_coupon_price_fen": null,
+      "observed_at": "2026-11-13T08:33:54.118Z"
+    },
+    {
+      "observation_id": "dom-20261113T084633467Z-5947899423610",
+      "sku_id": "5947899423610",
+      "variant_name": "【三步紧致抗老】大红瓶水乳+精华",
+      "before_price_fen": 63900,
+      "displayed_price_fen": 50232,
+      "estimated_coupon_price_fen": null,
+      "observed_at": "2026-11-13T08:46:33.467Z"
+    },
+    {
+      "observation_id": "api-adjust-1794560363412-5947899423610",
+      "sku_id": "5947899423610",
+      "variant_name": "【三步紧致抗老】大红瓶水乳+精华",
+      "before_price_fen": 63900,
+      "displayed_price_fen": 50232,
+      "estimated_coupon_price_fen": null,
+      "observed_at": "2026-11-13T09:04:30.371Z"
+    },
+    {
+      "observation_id": "api-adjust-1794560363412-5855455561209",
+      "sku_id": "5855455561209",
+      "variant_name": "【三步滋润抗老】大红瓶水乳+面霜",
+      "before_price_fen": 64900,
+      "displayed_price_fen": 51112,
+      "estimated_coupon_price_fen": null,
+      "observed_at": "2026-11-13T09:04:30.371Z"
+    },
+    {
+      "observation_id": "api-adjust-1794560363412-5965926491502",
+      "sku_id": "5965926491502",
+      "variant_name": "【四步全套抗老】大红瓶水乳+面霜+眼霜",
+      "before_price_fen": 85100,
+      "displayed_price_fen": 68888,
+      "estimated_coupon_price_fen": null,
+      "observed_at": "2026-11-13T09:04:30.371Z"
+    },
+    {
+      "observation_id": "api-adjust-1794560363412-6119985088923",
+      "sku_id": "6119985088923",
+      "variant_name": "【四步高能抗老】大红瓶水乳+面霜+精华",
+      "before_price_fen": 85100,
+      "displayed_price_fen": 68888,
+      "estimated_coupon_price_fen": null,
+      "observed_at": "2026-11-13T09:04:30.371Z"
+    }
+  ],
+  "unarchived_images": 0
+}

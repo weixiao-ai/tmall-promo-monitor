@@ -1,0 +1,246 @@
+{
+  "parser_version": "feasibility-1",
+  "result_code": "API_ERROR",
+  "item": {
+    "itemId": "13106528311",
+    "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润",
+    "salesDesc": "已售 5万+"
+  },
+  "sku_prices": {
+    "6119985088923": {
+      "price": {
+        "priceMoney": "85100",
+        "priceText": "851",
+        "priceTitle": "优惠前"
+      },
+      "subPrice": {
+        "priceMoney": "79100",
+        "priceText": "791",
+        "priceTitle": "平台加补后"
+      }
+    },
+    "5855455561209": {
+      "price": {
+        "priceMoney": "64900",
+        "priceText": "649",
+        "priceTitle": "优惠前"
+      },
+      "subPrice": {
+        "priceMoney": "58900",
+        "priceText": "589",
+        "priceTitle": "平台加补后"
+      }
+    },
+    "5947899423610": {
+      "price": {
+        "priceMoney": "63900",
+        "priceText": "639",
+        "priceTitle": "优惠前"
+      },
+      "subPrice": {
+        "priceMoney": "57900",
+        "priceText": "579",
+        "priceTitle": "平台加补后"
+      }
+    },
+    "5965926491502": {
+      "price": {
+        "priceMoney": "85100",
+        "priceText": "851",
+        "priceTitle": "优惠前"
+      },
+      "subPrice": {
+        "priceMoney": "79100",
+        "priceText": "791",
+        "priceTitle": "平台加补后"
+      }
+    }
+  },
+  "sku_definitions": [
+    {
+      "skuId": "5965926491502",
+      "propPath": "1627207:43729236652"
+    },
+    {
+      "skuId": "6119985088923",
+      "propPath": "1627207:44928497925"
+    },
+    {
+      "skuId": "5855455561209",
+      "propPath": "1627207:43729236653"
+    },
+    {
+      "skuId": "5947899423610",
+      "propPath": "1627207:43729236654"
+    }
+  ],
+  "promo_text": [
+    {
+      "text": "满480减60",
+      "sku_id": null,
+      "scope": "unresolved",
+      "state": "unknown",
+      "included_in_displayed_price": "unknown"
+    }
+  ],
+  "images": [
+    {
+      "source_url": "https://gw.alicdn.com/imgextra/O1CN01bmgh51ZRP3F1WPjS_!!749391658-0-yinheaigc.jpg",
+      "role": "gallery",
+      "position": 1,
+      "sku_id": null,
+      "scope": "product",
+      "field_path": "data.item.images"
+    },
+    {
+      "source_url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01V41v8J9yXnK1WPjS_!!4611686018427383594-0-item_pic.jpg",
+      "role": "gallery",
+      "position": 2,
+      "sku_id": null,
+      "scope": "product",
+      "field_path": "data.item.images"
+    },
+    {
+      "source_url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01R6mK5aqPXMJ1WPjS_!!749391658.png",
+      "role": "gallery",
+      "position": 3,
+      "sku_id": null,
+      "scope": "product",
+      "field_path": "data.item.images"
+    },
+    {
+      "source_url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN01NOgx3S6oX0C2BxNI_!!749391658.jpg",
+      "role": "gallery",
+      "position": 4,
+      "sku_id": null,
+      "scope": "product",
+      "field_path": "data.item.images"
+    },
+    {
+      "source_url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN011aqvKwwQNkG1WPjS_!!749391658.png",
+      "role": "gallery",
+      "position": 5,
+      "sku_id": null,
+      "scope": "product",
+      "field_path": "data.item.images"
+    },
+    {
+      "source_url": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01WNsLAVe6hNF1chua_!!749391658.jpg",
+      "role": "sku_property",
+      "position": 1,
+      "sku_id": null,
+      "scope": "property",
+      "field_path": "data.skuBase.props[].values[].image"
+    },
+    {
+      "source_url": "https://gw.alicdn.com/bao/uploaded/i4/749391658/O1CN01AmUQP5dZuAI1chua_!!749391658.jpg",
+      "role": "sku_property",
+      "position": 1,
+      "sku_id": null,
+      "scope": "property",
+      "field_path": "data.skuBase.props[].values[].image"
+    },
+    {
+      "source_url": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01wKrINBEJ8UE1chua_!!749391658.jpg",
+      "role": "sku_property",
+      "position": 1,
+      "sku_id": null,
+      "scope": "property",
+      "field_path": "data.skuBase.props[].values[].image"
+    },
+    {
+      "source_url": "https://gw.alicdn.com/bao/uploaded/i1/749391658/O1CN01ChXaI7pGnpF1chua_!!749391658.jpg",
+      "role": "sku_property",
+      "position": 1,
+      "sku_id": null,
+      "scope": "property",
+      "field_path": "data.skuBase.props[].values[].image"
+    },
+    {
+      "source_url": "https://gw.alicdn.com/imgextra/O1CN01bmgh51ZRP3F1WPjS_!!749391658-0-yinheaigc.jpg",
+      "role": "head_images_unmapped",
+      "position": 1,
+      "sku_id": null,
+      "scope": "selected_view_unverified",
+      "field_path": "data.componentsVO.headImageVO.images"
+    },
+    {
+      "source_url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01V41v8J9yXnK1WPjS_!!4611686018427383594-0-item_pic.jpg",
+      "role": "head_images_unmapped",
+      "position": 2,
+      "sku_id": null,
+      "scope": "selected_view_unverified",
+      "field_path": "data.componentsVO.headImageVO.images"
+    },
+    {
+      "source_url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01R6mK5aqPXMJ1WPjS_!!749391658.png",
+      "role": "head_images_unmapped",
+      "position": 3,
+      "sku_id": null,
+      "scope": "selected_view_unverified",
+      "field_path": "data.componentsVO.headImageVO.images"
+    },
+    {
+      "source_url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN01NOgx3S6oX0C2BxNI_!!749391658.jpg",
+      "role": "head_images_unmapped",
+      "position": 4,
+      "sku_id": null,
+      "scope": "selected_view_unverified",
+      "field_path": "data.componentsVO.headImageVO.images"
+    },
+    {
+      "source_url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN011aqvKwwQNkG1WPjS_!!749391658.png",
+      "role": "head_images_unmapped",
+      "position": 5,
+      "sku_id": null,
+      "scope": "selected_view_unverified",
+      "field_path": "data.componentsVO.headImageVO.images"
+    }
+  ],
+  "field_paths": [
+    "data.componentsVO.extensionInfoVO.infos[type=DAILY_COUPON].items[].text[]",
+    "data.componentsVO.headImageVO.images",
+    "data.componentsVO.titleVO.salesDesc",
+    "data.item.images",
+    "data.item.itemId",
+    "data.item.title",
+    "data.skuBase.props[].values[].image",
+    "data.skuBase.skus[].propPath",
+    "data.skuBase.skus[].skuId",
+    "data.skuCore.sku2info.<sku>.price.priceMoney",
+    "data.skuCore.sku2info.<sku>.price.priceText",
+    "data.skuCore.sku2info.<sku>.price.priceTitle",
+    "data.skuCore.sku2info.<sku>.subPrice.priceMoney",
+    "data.skuCore.sku2info.<sku>.subPrice.priceText",
+    "data.skuCore.sku2info.<sku>.subPrice.priceTitle"
+  ],
+  "selected_sku_id": null,
+  "sku_properties": [
+    {
+      "pid": "1627207",
+      "name": "颜色分类",
+      "values": [
+        {
+          "vid": "43729236652",
+          "name": "【四步全套抗老】大红瓶水乳+面霜+眼霜",
+          "image": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01WNsLAVe6hNF1chua_!!749391658.jpg"
+        },
+        {
+          "vid": "44928497925",
+          "name": "【四步高能抗老】大红瓶水乳+面霜+精华",
+          "image": "https://gw.alicdn.com/bao/uploaded/i4/749391658/O1CN01AmUQP5dZuAI1chua_!!749391658.jpg"
+        },
+        {
+          "vid": "43729236653",
+          "name": "【三步滋润抗老】大红瓶水乳+面霜",
+          "image": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01wKrINBEJ8UE1chua_!!749391658.jpg"
+        },
+        {
+          "vid": "43729236654",
+          "name": "【三步紧致抗老】大红瓶水乳+精华",
+          "image": "https://gw.alicdn.com/bao/uploaded/i1/749391658/O1CN01ChXaI7pGnpF1chua_!!749391658.jpg"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "sha256": "8deb99251df1c56878a109858871bce988bafdbaa75315ffc740c851deab93ce",
+  "model": "qwen3.8-max",
+  "started_at": "2026-11-13T10:45:53.948+00:00",
+  "prompt_sha256": "59e425e5ef6630c18191139076bb6880e37129aa7114c8747105db3db25fe7dd",
+  "scope": "historical_images_smoke_test_not_new_50_image_sample",
+  "review_status": "pending",
+  "usage": {
+    "completion_tokens": 304,
+    "completion_tokens_details": {
+      "text_tokens": 304
+    },
+    "prompt_tokens": 1000,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "image_tokens": 715,
+      "text_tokens": 285
+    },
+    "total_tokens": 1304
+  },
+  "standard_cost_cny": "0.022944",
+  "actual_billed_cost_cny": null,
+  "returned_model": "qwen3.8-max",
+  "finish_reason": "stop",
+  "output": {
+    "raw_text": [
+      "OLAY大红瓶套装",
+      "胜肽「抗老抗皱」",
+      "塑造年轻肌理",
+      "人气套组",
+      "OLAY",
+      "PEPTIDE",
+      "胜肽",
+      "塑颜金纯弹力眼霜",
+      "塑颜金纯精华水",
+      "塑颜金纯精华乳",
+      "塑颜金纯面霜",
+      "1. 指OLAY塑颜金纯弹力眼霜、OLAY塑颜金纯精华水、OLAY塑颜金纯精华乳、OLAY塑颜金纯面霜。2. 指抗皱OLAY塑颜金纯精华水、OLAY塑颜金纯精华乳、OLAY塑颜金纯面霜中含有的棕榈酰五肽-4。3. 抗老指改善皱纹和紧致肌肤。4. 品牌创意表达，指使用OLAY塑颜金纯精华水、OLAY塑颜金纯精华乳、OLAY塑颜金纯面霜、OLAY塑颜金纯弹力眼霜，实际使用效果因人而异。"
+    ],
+    "mechanisms": [],
+    "uncertainties": [
+      "图片中未包含具体的促销机制（如价格、满减、买赠数量等），仅展示了产品套装名称、功效宣传及注释说明。"
+    ]
+  },
+  "status": "ok",
+  "elapsed_seconds": 6.715,
+  "finished_at": "2026-11-13T10:46:00.663+00:00"
+}

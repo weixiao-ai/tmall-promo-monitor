@@ -1,0 +1,528 @@
+"""工作台后台：把服务器上的采集结果交给网页，并接收网页上添加、暂停商品的操作。
+
+只用Python标准库（导出Excel另需openpyxl、Pillow）。监听127.0.0.1，由nginx把/monitor/api/转发过来。
+数据都是文件：
+- 采集结果 results/full/<批次>/<watch_id>/observation.json（collect_once.py写）
+- 原图 results/images/<哈希前2位>/<哈希>.<格式>
+- 监测清单 data/feasibility/watchlist.csv（这里追加，collect_once.py读）
+- 暂停名单 results/state/paused.json
+"""
+import argparse
+import csv
+import io
+import json
+import re
+import subprocess
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit, urlunsplit
+
+from collector.run import read_watchlist
+
+WATCHLIST = Path('data/feasibility/watchlist.csv')
+FULL = Path('results/full')
+IMAGES = Path('results/images')
+PAUSED = Path('results/state/paused.json')
+REVIEWS = Path('results/state/reviews.json')
+VISION = Path('results/vision')
+MAX_PRODUCTS = 100
+LOCK = threading.Lock()
+_cache = {'at': 0, 'key': None, 'state': None}
+
+
+def paused_ids():
+    try:
+        return set(json.loads(PAUSED.read_text()))
+    except (OSError, ValueError):
+        return set()
+
+
+def yuan(fen):
+    return None if fen is None else fen / 100
+
+
+def load_observations():
+    """All successful observations, oldest first. Two layouts: <batch>/<wid>/ and the first single run."""
+    out = []
+    for f in list(FULL.glob('*/w*/observation.json')) + list(FULL.glob('*/observation.json')):
+        try:
+            r = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        if r.get('status') in ('complete', 'partial') and r.get('observation'):
+            r['_batch'] = f.relative_to(FULL).parts[0]
+            out.append(r)
+    out.sort(key=lambda r: r.get('observed_at') or r['started_at'])
+    return out
+
+
+def images_of(obs, role):
+    return [i['sha256'] for i in sorted(obs['images'], key=lambda i: i['position'])
+            if i['role'] == role and i.get('status') == 'ok']
+
+
+SIZE_RE = re.compile(r'^(\d{2}(\.5)?|\d{2,3}码|[2-5]?X{0,3}[SML]|XX?XL|均码|F)$', re.I)
+
+
+def split_size(name):
+    """'米色/沙色 / 37.5' -> ('米色/沙色', '37.5')；没有尺码层就原样返回。"""
+    parts = [x.strip() for x in (name or '').split(' / ')]
+    sizes = [x for x in parts if SIZE_RE.match(x)]
+    if len(parts) < 2 or len(sizes) != 1:
+        return name, None
+    return ' / '.join(x for x in parts if x != sizes[0]), sizes[0]
+
+
+def size_label(base, sizes):
+    if len(sizes) == 1:
+        return f'{base} / {sizes[0]}'
+    if len(sizes) <= 6:  # 码数不多就逐个列出，避免「XS到2XL」被误读成一整段
+        return f"{base}（{'、'.join(sizes)}）"
+    return f'{base}（{len(sizes)}个尺码：{sizes[0]}到{sizes[-1]}）'
+
+
+def collapse_changes(rows):
+    """同一变化只是尺码不同，合成一行。"""
+    out, seen = [], {}
+    for c in rows:
+        base, size = split_size(c['sku'])
+        key = (base, c['kind'], c['before'], c['after'], c['diff']) if size else None
+        if key and key in seen:
+            seen[key]['_sizes'].append(size)
+            continue
+        c = dict(c, _sizes=[size] if size else [])
+        if key:
+            seen[key] = c
+        out.append(c)
+    for c in out:
+        sizes = c.pop('_sizes')
+        if sizes:
+            c['sku'] = size_label(split_size(c['sku'])[0], sizes)
+    return out
+
+
+def offers_of(promos):
+    """页面优惠展示：横幅里的标题已经出现在页面优惠行里就不重复；活动行（如送淘金币）记为可参加。"""
+    texts = [p['text'] for p in promos]
+    out = []
+    for p in promos:
+        if p.get('source_type') == 'PROMOTION_BANNER' and any(p['text'] in t and t != p['text'] for t in texts):
+            continue
+        state = p['state']
+        if state == 'unknown' and p.get('group_title') == '活动':
+            state = 'available'
+        out.append({'label': p['text'], 'state': state,
+                    'evidence': p['text'] + ('（新客专享，看账号）' if p.get('account_specific') else '')})
+    return out
+
+
+def parser_version(obs):
+    # 20:34那次已用新规则但还没写版本号，按新规则才有的account_specific字段认
+    if 'page_coupon_rows' in obs:
+        return 3  # 3：以页面上已享受、可再享两行为准
+    if obs.get('parser_version'):
+        return obs['parser_version']
+    return 2 if any('account_specific' in p for p in obs.get('promos', [])) else 1
+
+
+def changes_between(prev, cur, names):
+    """Compare two observations of the same watch entry (same link, same account)."""
+    a, b = prev['observation'], cur['observation']
+    out = []
+    pa = {s['sku_id']: s for s in a['skus']}
+    for s in b['skus']:
+        name = names.get(s['sku_id']) or s['sku_id']
+        old = pa.get(s['sku_id'])
+        if not old:
+            out.append({'sku': name, 'kind': '新出现的规格', 'before': '—', 'after': name, 'diff': None})
+            continue
+        for key in ('sub_price', 'price'):
+            x, y = old.get(key) or {}, s.get(key) or {}
+            if x.get('fen') != y.get('fen') or x.get('label') != y.get('label'):
+                diff = (y['fen'] - x['fen']) / 100 if x.get('fen') is not None and y.get('fen') is not None else None
+                out.append({'sku': name, 'kind': y.get('label') or x.get('label') or key,
+                            'before': f"{x.get('label', '')} {x.get('text', '—')}".strip(),
+                            'after': f"{y.get('label', '')} {y.get('text', '—')}".strip(), 'diff': diff})
+    gone = set(pa) - {s['sku_id'] for s in b['skus']}
+    for sid in gone:
+        out.append({'sku': names.get(sid) or sid, 'kind': '这次没看到的规格', 'before': names.get(sid) or sid, 'after': '—', 'diff': None})
+    # 两次采集用的优惠识别规则不同（旧版会漏），优惠增减不可比，跳过
+    same_parser = parser_version(a) == parser_version(b)
+    ta, tb = ({p['text'] for p in a['promos']}, {p['text'] for p in b['promos']}) if same_parser else (set(), set())
+    for t in sorted(tb - ta):
+        out.append({'sku': '全部规格', 'kind': '新出现的优惠', 'before': '—', 'after': t, 'diff': None})
+    for t in sorted(ta - tb):
+        out.append({'sku': '全部规格', 'kind': '不再显示的优惠', 'before': t, 'after': '—', 'diff': None})
+    ga, gb = images_of(a, 'gallery'), images_of(b, 'gallery')
+    if ga and gb and ga != gb:
+        out.append({'sku': '商品', 'kind': '轮播图换了', 'before': f'{len(ga)}张', 'after': f'{len(gb)}张', 'diff': None})
+    ea, eb = (a.get('campaign_belt') or {}).get('end'), (b.get('campaign_belt') or {}).get('end')
+    if ea != eb:
+        out.append({'sku': '商品', 'kind': '活动横幅结束时间', 'before': beijing(ea) if ea else '没有横幅',
+                    'after': beijing(eb) if eb else '没有横幅', 'diff': None})
+    out = collapse_changes(out)
+    for c in out:
+        c.update({'product': b['item']['item_id'], 'from': prev['observed_at'], 'to': cur['observed_at']})
+    return out
+
+
+def build_state():
+    rows = read_watchlist(WATCHLIST)
+    paused = paused_ids()
+    by_wid = {}
+    for r in load_observations():
+        by_wid.setdefault(r['watch_id'], []).append(r)
+    products, changes = [], []
+    for row in rows:
+        hist = by_wid.get(row['watch_id'], [])
+        base = {'id': row['product_id'], 'watch_id': row['watch_id'], 'url': row['source_url'],
+                'status': 'paused' if row['watch_id'] in paused else 'active'}
+        if not hist:
+            products.append({**base, 'title': None, 'shop': None, 'collected': False, 'skus': [],
+                             'galleries': [], 'extras': {}, 'last': None})
+            continue
+        latest = hist[-1]['observation']
+        names = {s['sku_id']: s['name'] for s in latest['skus']}
+        skus = []
+        for s in latest['skus']:
+            obs_rows = []
+            for r in hist:
+                o = r['observation']
+                hit = next((x for x in o['skus'] if x['sku_id'] == s['sku_id']), None)
+                if not hit:
+                    continue
+                belt = o.get('campaign_belt') or {}
+                obs_rows.append({'time': r['observed_at'], 'method': '定时采集' if r['_batch'] else '采集',
+                                 'before': yuan((hit.get('price') or {}).get('fen')),
+                                 'displayed': yuan((hit.get('sub_price') or {}).get('fen')),
+                                 'displayed_label': (hit.get('sub_price') or {}).get('label'),
+                                 'coupon': None, 'stock': hit.get('stock_text'),
+                                 'activity': f"活动到{beijing(belt['end'])[5:]}" if belt.get('end') else None,
+                                 'offers': offers_of(o['promos'])})
+            img = next((i['sha256'] for i in latest['images'] if i['role'] == 'sku' and i.get('sku_id') == s['sku_id']
+                        and i.get('status') == 'ok'), None)
+            skus.append({'id': s['sku_id'], 'name': s['name'] or s['sku_id'], 'image': img, 'image_text': None, 'obs': obs_rows})
+        # 只差尺码、价格历史完全一样的规格合成一行
+        groups = {}
+        for sk in skus:
+            size_base, size = split_size(sk['name'])
+            sig = tuple((o['before'], o['displayed'], o.get('stock')) for o in sk['obs'])  # 价格和库存都一样才合并
+            key = (size_base, sig) if size else (sk['id'],)
+            g = groups.setdefault(key, {**sk, 'sizes': [], 'sku_ids': []})
+            g['sku_ids'].append(sk['id'])
+            if size:
+                g['sizes'].append(size)
+                g['image'] = g['image'] or sk['image']
+        sku_total = len(skus)
+        skus = []
+        for g in groups.values():
+            if g['sizes']:
+                g['name'] = size_label(split_size(g['name'])[0], g['sizes'])
+            skus.append(g)
+        galleries, last_set = [], None
+        for r in hist:
+            g = images_of(r['observation'], 'gallery')
+            if g and g != last_set:
+                galleries.append({'time': r['observed_at'], 'images': g})
+                last_set = g
+        shop = (latest.get('shop') or {}).get('shopName')
+        products.append({**base, 'title': latest['item']['title'], 'shop': shop, 'collected': True, 'skus': skus,
+                         'sku_total': sku_total,
+                         'galleries': galleries, 'last': hist[-1]['observed_at'],
+                         'rank': latest.get('rank'), 'sales': latest['item'].get('sales_text'),
+                         'extras': {'banner': images_of(latest, 'banner'), 'detail': images_of(latest, 'detail')},
+                         'screenshot': (f"api/shot/{hist[-1]['_batch']}/{row['watch_id']}"
+                                        if (hist[-1].get('screenshot') or {}).get('path') else None),
+                         'screenshot_time': hist[-1]['observed_at']})
+        for prev, cur in zip(hist, hist[1:]):
+            changes.extend(changes_between(prev, cur, names))
+    changes.sort(key=lambda c: c['to'], reverse=True)
+    titles = {p['watch_id']: p['title'] for p in products}
+    batches = []
+    for d in sorted(FULL.iterdir()):
+        if not d.is_dir() or (d / 'observation.json').exists():
+            continue  # 最早那次单商品试采的目录格式不同，不算一轮
+        bf = d / 'batch.json'
+        if bf.exists():
+            b = json.loads(bf.read_text())
+            ps, started, running = b['products'], b['started_at'], False
+        else:
+            # 还没写batch.json说明这一轮正在跑：按已经写出的商品结果显示进度
+            if time.time() - d.stat().st_mtime > 3600:
+                continue
+            ps = []
+            for f in sorted(d.glob('w*/observation.json')):
+                try:
+                    r = json.loads(f.read_text())
+                    ps.append({'watch_id': r['watch_id'], 'status': r['status']})
+                except (OSError, ValueError, KeyError):
+                    pass
+            started, running = datetime.strptime(d.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=timezone.utc).isoformat(), True
+        ok = [x for x in ps if x['status'] == 'complete']
+        skus = imgs = 0
+        for x in ok:
+            try:
+                o = json.loads((d / x['watch_id'] / 'observation.json').read_text())['observation']
+                skus += len(o['skus'])
+                imgs += len(o['images'])
+            except (OSError, ValueError, KeyError):
+                pass
+        single = len(ps) == 1 and not running
+        method = '单独采集' if single else '整轮采集'
+        if running:
+            status, note = 'running', f'已采完{len(ps)}个，还在继续'
+        elif b.get('stopped'):
+            status, note = 'partial', f"中途停止：{b['stopped']}"
+        else:
+            status = 'done' if len(ok) == len(ps) else 'partial'
+            note = '全部成功' if len(ok) == len(ps) else f'{len(ps) - len(ok)}个没采成功'
+            if single:
+                note = f"新加商品：{(titles.get(ps[0]['watch_id']) or ps[0]['watch_id'])[:24]}"
+        batches.append({'id': d.name, 'time': started, 'method': method, 'products': len(ok),
+                        'skus': skus, 'images': imgs, 'status': status, 'note': note})
+    reviews, seen = [], set()
+    for p in products:
+        g = p['galleries'][-1]['images'] if p['galleries'] else []
+        for pos, sha in enumerate(g[:1], 1):  # 只审主图（轮播图第一张）
+            f = VISION / f'{sha}.json'
+            if sha in seen or not f.exists():
+                continue
+            v = json.loads(f.read_text())
+            if v.get('status') != 'ok':
+                continue
+            seen.add(sha)
+            reviews.append({'sha': sha, 'role': '轮播图', 'position': pos, 'sku': None, 'product': p['title'],
+                            'product_id': p['id'], 'model': v['model'],
+                            'max': {'output': v['output'], 'cost': v.get('standard_cost_cny') or 0,
+                                    'seconds': v.get('elapsed_seconds')}})
+    return {'live': True, 'generated_at': time.time(), 'products': products, 'changes': changes,
+            'batches': batches, 'reviews': reviews, 'reviewed': load_reviews()}
+
+
+def state():
+    key = (WATCHLIST.stat().st_mtime, PAUSED.stat().st_mtime if PAUSED.exists() else 0,
+           max((p.stat().st_mtime for p in FULL.glob('*')), default=0))
+    if _cache['key'] != key or time.time() - _cache['at'] > 60:
+        _cache.update(state=build_state(), key=key, at=time.time())
+    return _cache['state']
+
+
+def parse_link(raw):
+    raw = raw.strip()
+    try:
+        u = urlsplit(raw if '://' in raw else 'https://' + raw)
+    except ValueError:
+        return None, '不是链接'
+    if u.hostname not in ('detail.tmall.com', 'item.taobao.com'):
+        return None, '只支持detail.tmall.com或item.taobao.com的商品链接（手机分享的短链接请先在浏览器里打开再复制）'
+    pid = parse_qs(u.query).get('id', [''])[0]
+    if not re.fullmatch(r'\d{6,20}', pid):
+        return None, '链接里没有商品ID'
+    return (urlunsplit(('https', u.hostname, u.path, u.query, '')), pid), None
+
+
+def add_products(text):
+    links = [x for x in re.split(r'\s+', text or '') if x][:20]
+    results, new_ids = [], []
+    with LOCK:
+        rows = read_watchlist(WATCHLIST)
+        have = {r['product_id'] for r in rows}
+        n = max((int(r['watch_id'][1:]) for r in rows if re.fullmatch(r'w\d+', r['watch_id'])), default=0)
+        fields = list(rows[0].keys()) if rows else ['watch_id', 'product_id', 'source_url', 'shop_hint', 'category_hint']
+        for raw in links:
+            parsed, err = parse_link(raw)
+            if err:
+                results.append({'input': raw[:120], 'ok': False, 'msg': err})
+                continue
+            url, pid = parsed
+            if pid in have:
+                results.append({'input': pid, 'ok': False, 'msg': '已经在监测'})
+                continue
+            if len(rows) >= MAX_PRODUCTS:
+                results.append({'input': pid, 'ok': False, 'msg': f'最多监测{MAX_PRODUCTS}个商品'})
+                continue
+            n += 1
+            row = dict.fromkeys(fields, '')
+            row.update(watch_id=f'w{n:03d}', product_id=pid, source_url=url)
+            rows.append(row)
+            have.add(pid)
+            new_ids.append(row['watch_id'])
+            results.append({'input': pid, 'ok': True, 'msg': '已添加，正在采第一次', 'watch_id': row['watch_id']})
+        if new_ids:
+            tmp = WATCHLIST.with_suffix('.tmp')
+            with tmp.open('w', newline='') as f:
+                w = csv.DictWriter(f, fieldnames=fields)
+                w.writeheader()
+                w.writerows(rows)
+            read_watchlist(tmp)  # 写坏的清单会让整轮采集失败，先校验再替换
+            tmp.replace(WATCHLIST)
+    if new_ids:
+        subprocess.Popen(['bash', 'collector/collect-one.sh', ','.join(new_ids)],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return results
+
+
+def load_reviews():
+    try:
+        return json.loads(REVIEWS.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_review(sha, body):
+    """审核结论存服务器，两个人看到的是同一份。"""
+    if not re.fullmatch(r'[0-9a-f]{64}', sha):
+        raise ValueError('bad_sha')
+    with LOCK:
+        data = load_reviews()
+        if body.get('verdict') == 'undo':
+            data.pop(sha, None)
+        elif body.get('verdict') in ('ok', 'reject'):
+            mechs = body.get('mechs') if isinstance(body.get('mechs'), list) else []
+            data[sha] = {'verdict': body['verdict'], 'mechs': mechs[:30], 'by': str(body.get('by', ''))[:20],
+                         'at': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+        else:
+            raise ValueError('bad_verdict')
+        REVIEWS.parent.mkdir(parents=True, exist_ok=True)
+        tmp = REVIEWS.with_suffix('.tmp')
+        tmp.write_text(json.dumps(data, ensure_ascii=False))
+        tmp.replace(REVIEWS)
+    _cache['key'] = None
+    return data.get(sha)
+
+
+def toggle(watch_id):
+    with LOCK:
+        ids = paused_ids()
+        ids.symmetric_difference_update({watch_id})
+        PAUSED.parent.mkdir(parents=True, exist_ok=True)
+        PAUSED.write_text(json.dumps(sorted(ids)))
+    return watch_id in ids
+
+
+def export_xlsx():
+    from openpyxl import Workbook
+    from openpyxl.drawing.image import Image as XLImage
+    from openpyxl.styles import Alignment, Font
+    from PIL import Image
+    wb = Workbook()
+    ws = wb.active
+    ws.title = '最新价格'
+    reviewed = load_reviews()
+    ws.append(['采集时间（北京）', '店铺', '商品ID', '商品', '规格', '优惠前', '价格标签', '价格', '优惠和活动', '图上机制（已审核）', '库存', '规格图'])
+    for c in ws[1]:
+        c.font = Font(bold=True)
+    for col, w in zip('ABCDEFGHIJKL', [18, 16, 14, 36, 30, 9, 12, 9, 34, 40, 14, 14]):
+        ws.column_dimensions[col].width = w
+    r = 2
+    for p in state()['products']:
+        for s in p['skus']:
+            o = s['obs'][-1]
+            ws.append([beijing(o['time']), p['shop'], p['id'], p['title'], s['name'], o['before'],
+                       o['displayed_label'], o['displayed'], '；'.join(x['evidence'] for x in o['offers']),
+                       '；'.join(f"{m.get('type')}：{m.get('evidence_text')}" for sha in (p['galleries'][-1]['images'] if p['galleries'] else [])
+                                for m in (reviewed.get(sha, {}).get('mechs') or []) if reviewed.get(sha, {}).get('verdict') == 'ok'),
+                       o['stock'], ''])
+            for c in ws[r]:
+                c.alignment = Alignment(vertical='center', wrap_text=True)
+            cover = s['image'] or next((g for g in (p['galleries'][-1]['images'] if p['galleries'] else [])), None)
+            f = image_file(cover) if cover else None  # 没有规格图就用当时最新的第一张主图
+            if f:
+                im = Image.open(f).convert('RGB')
+                im.thumbnail((90, 90))
+                buf = io.BytesIO()
+                im.save(buf, 'PNG')
+                buf.seek(0)
+                ws.add_image(XLImage(buf), f'L{r}')
+                ws.row_dimensions[r].height = 72
+            r += 1
+    ws2 = wb.create_sheet('变化')
+    ws2.append(['商品ID', '规格', '变化项', '之前', '之后', '差额（元）', '之前时间（北京）', '之后时间（北京）'])
+    for c in state()['changes']:
+        ws2.append([c['product'], c['sku'], c['kind'], c['before'], c['after'], c['diff'], beijing(c['from']), beijing(c['to'])])
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def beijing(iso):
+    from datetime import datetime, timedelta, timezone
+    return datetime.fromisoformat(iso).astimezone(timezone(timedelta(hours=8))).strftime('%Y-%m-%d %H:%M')
+
+
+def image_file(sha):
+    if not re.fullmatch(r'[0-9a-f]{64}', sha or ''):
+        return None
+    return next(iter((IMAGES / sha[:2]).glob(sha + '.*')), None)
+
+
+TYPES = {'.jpg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp'}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self, code, body, ctype='application/json; charset=utf-8', extra=None):
+        if not isinstance(body, bytes):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        try:
+            if path == '/api/state':
+                return self.send(200, state(), extra={'Cache-Control': 'no-store'})
+            m = re.fullmatch(r'/api/shot/(\d{8}T\d{6}Z)/(w\d{1,4})', path)
+            if m:
+                f = FULL / m.group(1) / m.group(2) / 'first-screen.jpg'
+                if not f.exists():
+                    return self.send(404, {'error': 'not_found'})
+                return self.send(200, f.read_bytes(), 'image/jpeg', {'Cache-Control': 'public, max-age=31536000, immutable'})
+            if path.startswith('/api/img/'):
+                f = image_file(path.rsplit('/', 1)[-1])
+                if not f:
+                    return self.send(404, {'error': 'not_found'})
+                return self.send(200, f.read_bytes(), TYPES.get(f.suffix, 'application/octet-stream'),
+                                 {'Cache-Control': 'public, max-age=31536000, immutable'})
+            if path == '/api/export.xlsx':
+                return self.send(200, export_xlsx(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                 {'Content-Disposition': "attachment; filename*=UTF-8''%E7%AB%9E%E5%93%81%E7%9B%91%E6%B5%8B.xlsx"})
+            self.send(404, {'error': 'not_found'})
+        except Exception as exc:
+            self.send(500, {'error': type(exc).__name__})
+
+    def do_POST(self):
+        path = urlsplit(self.path).path
+        try:
+            size = int(self.headers.get('Content-Length') or 0)
+            if size > 20000:
+                return self.send(413, {'error': 'too_large'})
+            body = json.loads(self.rfile.read(size) or b'{}')
+            if path == '/api/products':
+                return self.send(200, {'results': add_products(str(body.get('links', '')))})
+            m = re.fullmatch(r'/api/reviews/([0-9a-f]{64})', path)
+            if m:
+                return self.send(200, {'review': save_review(m.group(1), body)})
+            m = re.fullmatch(r'/api/products/(w\d{1,4})/toggle', path)
+            if m:
+                return self.send(200, {'paused': toggle(m.group(1))})
+            self.send(404, {'error': 'not_found'})
+        except Exception as exc:
+            self.send(500, {'error': type(exc).__name__})
+
+    def log_message(self, fmt, *args):  # 不记请求日志里的查询参数
+        pass
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--port', type=int, default=8601)
+    a = p.parse_args()
+    ThreadingHTTPServer(('127.0.0.1', a.port), Handler).serve_forever()

@@ -1,0 +1,88 @@
+{
+  "sha256": "48b48c129ad98f1ddae165a19b7b5877bf60a3519bab3808d73e48cc4b3af0f3",
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-13T10:45:04.287+00:00",
+  "prompt_sha256": "59e425e5ef6630c18191139076bb6880e37129aa7114c8747105db3db25fe7dd",
+  "scope": "historical_images_smoke_test_not_new_50_image_sample",
+  "review_status": "pending",
+  "usage": {
+    "prompt_tokens": 1000,
+    "total_tokens": 1587,
+    "completion_tokens": 587,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "image_tokens": 715,
+      "text_tokens": 285
+    },
+    "completion_tokens_details": {
+      "text_tokens": 587
+    }
+  },
+  "standard_cost_cny": "0.0023849",
+  "actual_billed_cost_cny": null,
+  "returned_model": "qwen3.8-flash",
+  "finish_reason": "stop",
+  "output": {
+    "raw_text": [
+      "OLAY官方旗舰店",
+      "到手超8件正装量",
+      "内源自生紧致外显细嫩饱满",
+      "大红瓶水150ml",
+      "大红瓶乳100ml",
+      "大红瓶精华30ml",
+      "¥102.1",
+      "至高立减",
+      "直播间下单",
+      "大红瓶面霜50g",
+      "OLAY",
+      "PEPTIDE",
+      "胜肽",
+      "塑颜金纯精粹水",
+      "塑颜金纯乳液",
+      "塑颜金纯精华液",
+      "塑颜金纯面霜",
+      "超1瓶正装量",
+      "1瓶正装量",
+      "超1瓶正装量",
+      "1盒正装量",
+      "购：大红瓶面霜50g+大红瓶水150ml+大红瓶乳100ml+大红瓶精华30ml",
+      "赠：大红瓶水50ml*3+大红瓶乳35ml*3+超红瓶面霜（滋润版）17g*3+胜肽面膜*5片+礼盒*1",
+      "深层补水",
+      "进直播间立减¥102.1"
+    ],
+    "mechanisms": [
+      {
+        "type": "买赠",
+        "evidence_text": "到手超8件正装量",
+        "amount_yuan": null,
+        "threshold_yuan": null,
+        "quantity": "超8件正装量",
+        "gifts": [
+          "大红瓶水50ml*3",
+          "大红瓶乳35ml*3",
+          "超红瓶面霜（滋润版）17g*3",
+          "胜肽面膜*5片",
+          "礼盒*1"
+        ],
+        "applicable_spec": "大红瓶面霜50g+大红瓶水150ml+大红瓶乳100ml+大红瓶精华30ml",
+        "conditions": []
+      },
+      {
+        "type": "补贴/满减",
+        "evidence_text": "至高立减",
+        "amount_yuan": "102.1",
+        "threshold_yuan": null,
+        "quantity": null,
+        "gifts": [],
+        "applicable_spec": null,
+        "conditions": [
+          "直播间下单"
+        ]
+      }
+    ],
+    "uncertainties": []
+  },
+  "status": "ok",
+  "elapsed_seconds": 7.198,
+  "finished_at": "2026-11-13T10:45:11.485+00:00"
+}

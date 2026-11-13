@@ -1,0 +1,98 @@
+{
+  "run_id": "20261113T115417Z",
+  "started_at": "2026-11-13T11:54:17.108+00:00",
+  "products": [
+    {
+      "watch_id": "w001",
+      "product_id": "526498885740",
+      "status": "complete",
+      "login_state": "page_shows_logged_in",
+      "page_seconds": 15.55,
+      "image_seconds": 1.14,
+      "images_failed": 0,
+      "error_type": null
+    },
+    {
+      "watch_id": "w002",
+      "product_id": "538766297543",
+      "status": "complete",
+      "login_state": "page_shows_logged_in",
+      "page_seconds": 18.45,
+      "image_seconds": 1.54,
+      "images_failed": 0,
+      "error_type": null
+    },
+    {
+      "watch_id": "w003",
+      "product_id": "539379501045",
+      "status": "complete",
+      "login_state": "page_shows_logged_in",
+      "page_seconds": 14.79,
+      "image_seconds": 0.91,
+      "images_failed": 0,
+      "error_type": null
+    },
+    {
+      "watch_id": "w004",
+      "product_id": "12976800504",
+      "status": "complete",
+      "login_state": "page_shows_logged_in",
+      "page_seconds": 13.74,
+      "image_seconds": 1.19,
+      "images_failed": 0,
+      "error_type": null
+    },
+    {
+      "watch_id": "w005",
+      "product_id": "17798564300",
+      "status": "complete",
+      "login_state": "page_shows_logged_in",
+      "page_seconds": 18.05,
+      "image_seconds": 0.92,
+      "images_failed": 0,
+      "error_type": null
+    },
+    {
+      "watch_id": "w006",
+      "product_id": "665262178114",
+      "status": "complete",
+      "login_state": "page_shows_logged_in",
+      "page_seconds": 15.84,
+      "image_seconds": 1.31,
+      "images_failed": 0,
+      "error_type": null
+    },
+    {
+      "watch_id": "w007",
+      "product_id": "833652317503",
+      "status": "complete",
+      "login_state": "page_shows_logged_in",
+      "page_seconds": 15.35,
+      "image_seconds": 1.11,
+      "images_failed": 0,
+      "error_type": null
+    },
+    {
+      "watch_id": "w008",
+      "product_id": "13106528311",
+      "status": "complete",
+      "login_state": "page_shows_logged_in",
+      "page_seconds": 15.86,
+      "image_seconds": 1.33,
+      "images_failed": 0,
+      "error_type": null
+    },
+    {
+      "watch_id": "w009",
+      "product_id": "652194211362",
+      "status": "complete",
+      "login_state": "page_shows_logged_in",
+      "page_seconds": 15.69,
+      "image_seconds": 1.14,
+      "images_failed": 0,
+      "error_type": null
+    }
+  ],
+  "ended_at": "2026-11-13T11:58:19.591+00:00",
+  "stopped": null
+}

@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-11-13T10:51:56.543573+00:00",
+  "code_files": 9,
+  "local_server_hashes_match": true,
+  "tests_returncode": 0,
+  "tests_count": 12,
+  "sensitive_value_hits": [],
+  "credential_file_modes": {
+    "taobao-cookies.enc": "0o600",
+    "bailian-key.enc": "0o600",
+    "cookie-key.env": "0o600"
+  },
+  "collection_run_directories": 0,
+  "browser_install_complete": false
+}

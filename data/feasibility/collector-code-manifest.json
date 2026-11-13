@@ -1,0 +1,11 @@
+{
+  "collector/run.py": "ab85dbfa2f0ce497f8ebd4b7f9da190ad81ccb714890b4142e4a1e9a604bf554",
+  "collector/requirements.txt": "17a21997c17c994a804b5dcde20881c050b507e8473b9b983d8619363d328d5d",
+  "collector/server-run.sh": "aa8a9a23d066599787755a7a9501b13ca243e55cfee3fc3d82fedf286f9f8648",
+  "collector/vision.py": "8e477022a2114ecf5e576861840fa3082fb93b74f92983fddb7863361238f583",
+  "collector/__init__.py": "43cc7045e919f481faaa8a4f04486c5858bad211a6ee8c1991f10873e0973116",
+  "collector/review.py": "4bfc02e17d8d4b5aabe5efa8c2a914f519b178ab2a05dfac9a78140f341262ae",
+  "collector/README.md": "a27469e93bfbaff690626101ffee1fa28460cb5fa798b99ae0379df713d57706",
+  "collector/test_extract.py": "4d6ff06c3f5e6f7304ff3578e935722992f07e4ccb4e739f9badb2178234820a",
+  "collector/extract.py": "8ebc4ffc344921491c5812d3f65be04669488a4b0cb2cfdbf154b249c60bd393"
+}

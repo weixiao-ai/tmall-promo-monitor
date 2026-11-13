@@ -1,0 +1,79 @@
+{
+  "sha256": "2d59a0a1a34b4caf4735f02fe89c49388d04f7068844c71ebe8477b58e04d7ef",
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-13T10:44:19.418+00:00",
+  "prompt_sha256": "59e425e5ef6630c18191139076bb6880e37129aa7114c8747105db3db25fe7dd",
+  "scope": "historical_images_smoke_test_not_new_50_image_sample",
+  "review_status": "pending",
+  "usage": {
+    "prompt_tokens": 912,
+    "total_tokens": 1191,
+    "completion_tokens": 279,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "image_tokens": 627,
+      "text_tokens": 285
+    },
+    "completion_tokens_details": {
+      "text_tokens": 279
+    }
+  },
+  "standard_cost_cny": "0.0014829",
+  "actual_billed_cost_cny": null,
+  "returned_model": "qwen3.8-flash",
+  "finish_reason": "stop",
+  "output": {
+    "raw_text": [
+      "大红瓶水150ml+大红瓶乳100ml",
+      "+大红瓶精华30ml",
+      "买3享6件正装量",
+      "OLAY",
+      "PEPTIDE",
+      "胜肽",
+      "大红瓶乳35ml*3+大红瓶水50ml*3+大红瓶面霜14g*4",
+      "+胜肽面膜*2+礼盒*1"
+    ],
+    "mechanisms": [
+      {
+        "type": "买赠",
+        "evidence_text": "买3享6件正装量",
+        "amount_yuan": null,
+        "threshold_yuan": null,
+        "quantity": "3",
+        "gifts": [
+          {
+            "name": "大红瓶乳",
+            "spec": "35ml",
+            "count": 3
+          },
+          {
+            "name": "大红瓶水",
+            "spec": "50ml",
+            "count": 3
+          },
+          {
+            "name": "大红瓶面霜",
+            "spec": "14g",
+            "count": 4
+          },
+          {
+            "name": "胜肽面膜",
+            "spec": null,
+            "count": 2
+          },
+          {
+            "name": "礼盒",
+            "spec": null,
+            "count": 1
+          }
+        ],
+        "applicable_spec": "大红瓶水150ml+大红瓶乳100ml+大红瓶精华30ml",
+        "conditions": []
+      }
+    ]
+  },
+  "status": "invalid_output",
+  "error_type": "ValueError",
+  "elapsed_seconds": 4.053,
+  "finished_at": "2026-11-13T10:44:23.471+00:00"
+}

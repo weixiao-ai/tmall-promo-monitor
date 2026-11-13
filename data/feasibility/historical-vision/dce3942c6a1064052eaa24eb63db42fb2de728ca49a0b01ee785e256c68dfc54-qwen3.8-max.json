@@ -1,0 +1,50 @@
+{
+  "sha256": "dce3942c6a1064052eaa24eb63db42fb2de728ca49a0b01ee785e256c68dfc54",
+  "model": "qwen3.8-max",
+  "started_at": "2026-11-13T10:46:21.273+00:00",
+  "prompt_sha256": "59e425e5ef6630c18191139076bb6880e37129aa7114c8747105db3db25fe7dd",
+  "scope": "historical_images_smoke_test_not_new_50_image_sample",
+  "review_status": "pending",
+  "usage": {
+    "completion_tokens": 194,
+    "completion_tokens_details": {
+      "text_tokens": 194
+    },
+    "prompt_tokens": 1000,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "image_tokens": 715,
+      "text_tokens": 285
+    },
+    "total_tokens": 1194
+  },
+  "standard_cost_cny": "0.018984",
+  "actual_billed_cost_cny": null,
+  "returned_model": "qwen3.8-max",
+  "finish_reason": "stop",
+  "output": {
+    "raw_text": [
+      "OLAY",
+      "15分钟后 受试者¹⁴ 自评 下颌线紧致度+26%",
+      "媲美千元面霜⁵²",
+      "1抹",
+      "饱满度+25%",
+      "2天",
+      "法令纹淡化+20%",
+      "2周",
+      "上扬度+31%",
+      "28天",
+      "紧致度+38%",
+      "实现内源性细胞自生+27%¹⁹",
+      "未添加",
+      "添加仿生肽系统"
+    ],
+    "mechanisms": [],
+    "uncertainties": [
+      "图片中未包含任何价格、满减、买赠、优惠券等促销活动规则及金额信息，仅为产品功效宣传。"
+    ]
+  },
+  "status": "ok",
+  "elapsed_seconds": 4.531,
+  "finished_at": "2026-11-13T10:46:25.804+00:00"
+}

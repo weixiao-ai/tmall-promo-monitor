@@ -1,0 +1,15 @@
+{
+  "status": "ok",
+  "model": "qwen3.8-flash",
+  "usage": {
+    "prompt_tokens": 28,
+    "total_tokens": 29,
+    "completion_tokens": 1,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "text_tokens": 28
+    }
+  },
+  "elapsed_seconds": 0.525,
+  "probe_type": "text_auth_only_not_image_accuracy"
+}

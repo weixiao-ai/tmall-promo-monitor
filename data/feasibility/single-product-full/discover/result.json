@@ -1,0 +1,126 @@
+{
+  "run_id": "20261113T114812Z",
+  "started_at": "2026-11-13T11:48:12.780+00:00",
+  "product_id": "13106528311",
+  "status": "found",
+  "gate": null,
+  "data_sources": {
+    "hits": [
+      {
+        "path": "window.__ICE_APP_CONTEXT__.loaderData.home.data.res",
+        "keys": [
+          "seller",
+          "item",
+          "feature",
+          "plusViewVO",
+          "skuCore",
+          "params",
+          "skuBase",
+          "plusViewFieldMappingVO",
+          "pcTrade",
+          "componentsVO",
+          "frontendVO"
+        ]
+      }
+    ],
+    "scripts": [
+      {
+        "index": 45,
+        "length": 27984,
+        "type": ""
+      }
+    ]
+  },
+  "data_path": "window.__ICE_APP_CONTEXT__.loaderData.home.data.res",
+  "api_events": [
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.detail.getaddresslist",
+      "status": 200
+    },
+    {
+      "api": "mtop.tmall.kangaroo.core.service.route.aldlampservicefixedresv2",
+      "status": 200
+    },
+    {
+      "api": "mtop.taobao.mercury.checkcollect",
+      "status": 200
+    },
+    {
+      "api": "mtop.user.getusersimple",
+      "status": 200
+    },
+    {
+      "api": "mtop.trade.querybagcount",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    },
+    {
+      "api": "mtop.trade.querybagcount",
+      "status": 200
+    },
+    {
+      "api": "mtop.taobao.wireless.amp2.im.message.unreadcount",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    },
+    {
+      "api": "mtop.tmall.kangaroo.core.service.route.aldlampservicefixedresv2",
+      "status": 200
+    },
+    {
+      "api": "mtop.relationrecommend.wirelessrecommend.recommend",
+      "status": 200
+    },
+    {
+      "api": "mtop.taobao.detail.getdesc",
+      "status": 200
+    },
+    {
+      "api": "mtop.taobao.wdj.list.merge.search",
+      "status": 200
+    },
+    {
+      "api": "mtop.taobao.pc.shop.redpocket.decision",
+      "status": 200
+    },
+    {
+      "api": "mtop.alibaba.fc.api.maoxland.containerfacade.singleview",
+      "status": 200
+    }
+  ],
+  "ended_at": "2026-11-13T11:48:29.200+00:00"
+}

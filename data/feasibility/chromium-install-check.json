@@ -1,0 +1,17 @@
+{
+  "recorded_at": "2026-11-13T11:35:08.165205+00:00",
+  "source": "official_url_from_server_playwright_install_dry_run",
+  "download_url": "https://cdn.playwright.dev/builds/cft/158.0.8127.18/linux64/chrome-linux64.zip",
+  "download_bytes": 207460506,
+  "local_sha256": "c6cb06e1574ac2f6c5c38e31551157fbcaa67e6366c89974084553c5a5772592",
+  "server_sha256": "c6cb06e1574ac2f6c5c38e31551157fbcaa67e6366c89974084553c5a5772592",
+  "server_zip_crc": "passed",
+  "installation": "official_zip_extracted_with_original_permissions",
+  "executable": "/opt/tmall-promo-monitor/feasibility/browsers/chromium-1254/chrome-linux64/chrome",
+  "launch_method": "playwright explicit executable_path; headless=True",
+  "browser_version": "158.0.8127.18",
+  "blank_page_launch_success": true,
+  "system_dependencies_installed": false,
+  "playwright_managed_install_complete": false,
+  "headless_shell_installed": false
+}

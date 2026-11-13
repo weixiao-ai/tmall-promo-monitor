@@ -1,0 +1,375 @@
+{
+  "run_id": "20261113T115906Z",
+  "watch_id": "w008",
+  "product_id": "13106528311",
+  "source_url_sha256": "113a5e4b3aa7687ad589c53df11396a55a917de6cd1e614d92a1a1c29e47bc53",
+  "started_at": "2026-11-13T12:02:11.306+00:00",
+  "status": "complete",
+  "vip_status": "unverified",
+  "login_state": "page_shows_logged_in",
+  "observed_at": "2026-11-13T12:02:19.436+00:00",
+  "observation": {
+    "item": {
+      "item_id": "13106528311",
+      "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润",
+      "sales_text": "已售 5万+"
+    },
+    "skus": [
+      {
+        "sku_id": "5965926491502",
+        "name": "【四步全套抗老】大红瓶水乳+面霜+眼霜",
+        "prop_path": "1627207:43729236652",
+        "price": {
+          "label": "优惠前",
+          "fen": 85100,
+          "text": "851",
+          "qualifier": null
+        },
+        "sub_price": {
+          "label": "平台加补后",
+          "fen": 79100,
+          "text": "791",
+          "qualifier": null
+        },
+        "stock_text": "有货(限购3件)",
+        "limit": "3"
+      },
+      {
+        "sku_id": "6119985088923",
+        "name": "【四步高能抗老】大红瓶水乳+面霜+精华",
+        "prop_path": "1627207:44928497925",
+        "price": {
+          "label": "优惠前",
+          "fen": 85100,
+          "text": "851",
+          "qualifier": null
+        },
+        "sub_price": {
+          "label": "平台加补后",
+          "fen": 79100,
+          "text": "791",
+          "qualifier": null
+        },
+        "stock_text": "有货(限购3件)",
+        "limit": "3"
+      },
+      {
+        "sku_id": "5855455561209",
+        "name": "【三步滋润抗老】大红瓶水乳+面霜",
+        "prop_path": "1627207:43729236653",
+        "price": {
+          "label": "优惠前",
+          "fen": 64900,
+          "text": "649",
+          "qualifier": null
+        },
+        "sub_price": {
+          "label": "平台加补后",
+          "fen": 58900,
+          "text": "589",
+          "qualifier": null
+        },
+        "stock_text": "有货(限购3件)",
+        "limit": "3"
+      },
+      {
+        "sku_id": "5947899423610",
+        "name": "【三步紧致抗老】大红瓶水乳+精华",
+        "prop_path": "1627207:43729236654",
+        "price": {
+          "label": "优惠前",
+          "fen": 63900,
+          "text": "639",
+          "qualifier": null
+        },
+        "sub_price": {
+          "label": "平台加补后",
+          "fen": 57900,
+          "text": "579",
+          "qualifier": null
+        },
+        "stock_text": "有货(限购3件)",
+        "limit": "3"
+      }
+    ],
+    "page_price": {
+      "price": {
+        "label": "优惠前",
+        "fen": 63900,
+        "text": "639",
+        "qualifier": "起"
+      },
+      "extra_price": {
+        "label": "平台加补后",
+        "fen": 57900,
+        "text": "579",
+        "qualifier": "起"
+      }
+    },
+    "campaign_belt": {
+      "start": "2026-10-14T16:00:00+00:00",
+      "end": "2026-11-13T15:59:59+00:00",
+      "countdown": "true"
+    },
+    "promos": [
+      {
+        "source_type": "DAILY_COUPON",
+        "group_title": "优惠",
+        "text": "满480减60",
+        "sku_scope": "product",
+        "state": "unknown",
+        "included_in_displayed_price": "unknown"
+      },
+      {
+        "source_type": "ACTIVITIES",
+        "group_title": "活动",
+        "text": "送你500淘金币，下单直抵5元",
+        "sku_scope": "product",
+        "state": "unknown",
+        "included_in_displayed_price": "unknown"
+      }
+    ],
+    "rank": {
+      "rankBizName": "天猫榜单",
+      "rankTypeName": "热销榜",
+      "rankName": "胜肽保湿套装",
+      "rankNumber": 2
+    },
+    "endorse": [
+      {
+        "type": "itemRate",
+        "text": [
+          "407人评价\"整体不错\""
+        ]
+      },
+      {
+        "type": "itemRepurchase",
+        "text": [
+          "超2千回头客"
+        ]
+      },
+      {
+        "type": "itemAddCart",
+        "text": [
+          "超4万人加购"
+        ]
+      }
+    ],
+    "detail_image_total": 32,
+    "images": [
+      {
+        "role": "sku",
+        "position": 1,
+        "sku_id": "5965926491502",
+        "source_url": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01WNsLAVe6hNF1chua_!!749391658.jpg",
+        "downloaded_at": "2026-11-13T12:02:26.413+00:00",
+        "status": "ok",
+        "sha256": "b8e1546faee0b12d378184839c0a45fddc8c400687eab08ce116699b114825f4",
+        "byte_size": 73864,
+        "width": 800,
+        "height": 800,
+        "format": "WEBP",
+        "server_relative_path": "images/b8/b8e1546faee0b12d378184839c0a45fddc8c400687eab08ce116699b114825f4.webp"
+      },
+      {
+        "role": "sku",
+        "position": 1,
+        "sku_id": "6119985088923",
+        "source_url": "https://gw.alicdn.com/bao/uploaded/i4/749391658/O1CN01AmUQP5dZuAI1chua_!!749391658.jpg",
+        "downloaded_at": "2026-11-13T12:02:26.481+00:00",
+        "status": "ok",
+        "sha256": "647485fa1d4a05ebbaea2f4c08b398245fa5c852e74009dd7c45324381990a85",
+        "byte_size": 79394,
+        "width": 800,
+        "height": 800,
+        "format": "WEBP",
+        "server_relative_path": "images/64/647485fa1d4a05ebbaea2f4c08b398245fa5c852e74009dd7c45324381990a85.webp"
+      },
+      {
+        "role": "sku",
+        "position": 1,
+        "sku_id": "5855455561209",
+        "source_url": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01wKrINBEJ8UE1chua_!!749391658.jpg",
+        "downloaded_at": "2026-11-13T12:02:26.546+00:00",
+        "status": "ok",
+        "sha256": "86870ee76c4471e5fc0d418002461f5325ce9cda608c11adfc8cf5554611d29a",
+        "byte_size": 66940,
+        "width": 800,
+        "height": 800,
+        "format": "WEBP",
+        "server_relative_path": "images/86/86870ee76c4471e5fc0d418002461f5325ce9cda608c11adfc8cf5554611d29a.webp"
+      },
+      {
+        "role": "sku",
+        "position": 1,
+        "sku_id": "5947899423610",
+        "source_url": "https://gw.alicdn.com/bao/uploaded/i1/749391658/O1CN01ChXaI7pGnpF1chua_!!749391658.jpg",
+        "downloaded_at": "2026-11-13T12:02:26.615+00:00",
+        "status": "ok",
+        "sha256": "2d59a0a1a34b4caf4735f02fe89c49388d04f7068844c71ebe8477b58e04d7ef",
+        "byte_size": 73194,
+        "width": 800,
+        "height": 800,
+        "format": "WEBP",
+        "server_relative_path": "images/2d/2d59a0a1a34b4caf4735f02fe89c49388d04f7068844c71ebe8477b58e04d7ef.webp"
+      },
+      {
+        "role": "banner",
+        "position": 1,
+        "sku_id": null,
+        "source_url": "https://img.alicdn.com/i4/O1CN017kI6AtZ0qOE32p0m_!!4611686018427384654-2-atmosphere_center_image_storag-merlin-1500-256.png",
+        "note": "price_belt",
+        "downloaded_at": "2026-11-13T12:02:26.688+00:00",
+        "status": "ok",
+        "sha256": "f14094d06b2329bb19ff3b5c8d319213742b2a5fb0220abc4356cba2e9b93852",
+        "byte_size": 7636,
+        "width": 1500,
+        "height": 256,
+        "format": "JPEG",
+        "server_relative_path": "images/f1/f14094d06b2329bb19ff3b5c8d319213742b2a5fb0220abc4356cba2e9b93852.jpg"
+      },
+      {
+        "role": "banner",
+        "position": 2,
+        "sku_id": null,
+        "source_url": "https://img.alicdn.com/i3/O1CN01YCGOowUfNpI1TGNJ_!!4611686018427384654-2-atmosphere_center_image_storag-merlin-725-72.png",
+        "note": "belt_logo",
+        "downloaded_at": "2026-11-13T12:02:26.730+00:00",
+        "status": "ok",
+        "sha256": "2c17acd314d2e2ec4fd747e261946f8d14539c7cedc4689c4e50e6239e5a6bbf",
+        "byte_size": 19960,
+        "width": 725,
+        "height": 72,
+        "format": "PNG",
+        "server_relative_path": "images/2c/2c17acd314d2e2ec4fd747e261946f8d14539c7cedc4689c4e50e6239e5a6bbf.png"
+      },
+      {
+        "role": "gallery",
+        "position": 1,
+        "sku_id": null,
+        "source_url": "https://gw.alicdn.com/imgextra/O1CN01bmgh51ZRP3F1WPjS_!!749391658-0-yinheaigc.jpg",
+        "downloaded_at": "2026-11-13T12:02:26.820+00:00",
+        "status": "ok",
+        "sha256": "4bd05427436cddf0f042b4153794e13c45607c48074d1764f3dbc3e8aa6f0dbd",
+        "byte_size": 94388,
+        "width": 750,
+        "height": 1000,
+        "format": "WEBP",
+        "server_relative_path": "images/4b/4bd05427436cddf0f042b4153794e13c45607c48074d1764f3dbc3e8aa6f0dbd.webp"
+      },
+      {
+        "role": "gallery",
+        "position": 2,
+        "sku_id": null,
+        "source_url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01V41v8J9yXnK1WPjS_!!4611686018427383594-0-item_pic.jpg",
+        "downloaded_at": "2026-11-13T12:02:26.904+00:00",
+        "status": "ok",
+        "sha256": "ba3ad89405ee5cef24d4ef509e6d6ab19e144b388f4774cc0100d3e73bf30781",
+        "byte_size": 158240,
+        "width": 750,
+        "height": 1000,
+        "format": "WEBP",
+        "server_relative_path": "images/ba/ba3ad89405ee5cef24d4ef509e6d6ab19e144b388f4774cc0100d3e73bf30781.webp"
+      },
+      {
+        "role": "gallery",
+        "position": 3,
+        "sku_id": null,
+        "source_url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01R6mK5aqPXMJ1WPjS_!!749391658.png",
+        "downloaded_at": "2026-11-13T12:02:27.003+00:00",
+        "status": "ok",
+        "sha256": "4a12e41b3204ed49c1d5f01981e741d4ad479dec091315641b958c9ad6a33ee8",
+        "byte_size": 871252,
+        "width": 750,
+        "height": 1000,
+        "format": "PNG",
+        "server_relative_path": "images/4a/4a12e41b3204ed49c1d5f01981e741d4ad479dec091315641b958c9ad6a33ee8.png"
+      },
+      {
+        "role": "gallery",
+        "position": 4,
+        "sku_id": null,
+        "source_url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN01NOgx3S6oX0C2BxNI_!!749391658.jpg",
+        "downloaded_at": "2026-11-13T12:02:27.216+00:00",
+        "status": "ok",
+        "sha256": "c6d7c1f18996d92154f4f97c6707d3a769464bff04cbe7ff8eb9205d1cebf958",
+        "byte_size": 152732,
+        "width": 1080,
+        "height": 1440,
+        "format": "WEBP",
+        "server_relative_path": "images/c6/c6d7c1f18996d92154f4f97c6707d3a769464bff04cbe7ff8eb9205d1cebf958.webp"
+      },
+      {
+        "role": "gallery",
+        "position": 5,
+        "sku_id": null,
+        "source_url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN011aqvKwwQNkG1WPjS_!!749391658.png",
+        "downloaded_at": "2026-11-13T12:02:27.287+00:00",
+        "status": "ok",
+        "sha256": "46fdf6fac80183ed8f3093eb0874f8cd5efe970006f8104825589a9937f2c159",
+        "byte_size": 137051,
+        "width": 750,
+        "height": 1000,
+        "format": "JPEG",
+        "server_relative_path": "images/46/46fdf6fac80183ed8f3093eb0874f8cd5efe970006f8104825589a9937f2c159.jpg"
+      },
+      {
+        "role": "detail",
+        "position": 1,
+        "sku_id": null,
+        "source_url": "https://img.alicdn.com/imgextra/i3/O1CN01XU1Y2d1Sk7fIMOkeU_!!6000000002284-2-tps-1125-1446.png",
+        "downloaded_at": "2026-11-13T12:02:27.376+00:00",
+        "status": "ok",
+        "sha256": "b802f27c2c79c87b30efca4127cf626f4a2f942477ce2c465efeac8fef518ed3",
+        "byte_size": 102162,
+        "width": 1125,
+        "height": 1446,
+        "format": "PNG",
+        "server_relative_path": "images/b8/b802f27c2c79c87b30efca4127cf626f4a2f942477ce2c465efeac8fef518ed3.png"
+      },
+      {
+        "role": "detail",
+        "position": 2,
+        "sku_id": null,
+        "source_url": "https://img.alicdn.com/imgextra/i4/749391658/O1CN01hmDxNb6sGOF1bRju_!!749391658.jpg",
+        "downloaded_at": "2026-11-13T12:02:27.420+00:00",
+        "status": "ok",
+        "sha256": "d7fcd8ec28eb9c4f4831e09ba699b402055f61e5200c2f515675b871970abe2a",
+        "byte_size": 46654,
+        "width": 790,
+        "height": 316,
+        "format": "WEBP",
+        "server_relative_path": "images/d7/d7fcd8ec28eb9c4f4831e09ba699b402055f61e5200c2f515675b871970abe2a.webp"
+      },
+      {
+        "role": "detail",
+        "position": 3,
+        "sku_id": null,
+        "source_url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN01St03qs1O7PoKmYVvl_!!749391658.png",
+        "downloaded_at": "2026-11-13T12:02:27.491+00:00",
+        "status": "ok",
+        "sha256": "fe2db82e27c1eaced5840626623741e9b900f2212704ce4683ee3e0717a96dfb",
+        "byte_size": 26088,
+        "width": 790,
+        "height": 316,
+        "format": "JPEG",
+        "server_relative_path": "images/fe/fe2db82e27c1eaced5840626623741e9b900f2212704ce4683ee3e0717a96dfb.jpg"
+      }
+    ],
+    "dom_visible_prices": {
+      "平台加补后": "579",
+      "优惠前": "639"
+    },
+    "dom_check": {
+      "label": "平台加补后",
+      "data_text": "579",
+      "dom_text": "579",
+      "match": true
+    },
+    "detail_source": "getdesc"
+  },
+  "page_seconds": 15.11,
+  "image_seconds": 1.14,
+  "images_failed": 0,
+  "ended_at": "2026-11-13T12:02:27.555+00:00"
+}

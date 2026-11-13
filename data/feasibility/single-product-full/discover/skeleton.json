@@ -1,0 +1,1141 @@
+{
+  "seller": {
+    "sellerNick": "string",
+    "shopIcon": "string",
+    "shopName": "string",
+    "evaluates": {
+      "<array>": [
+        {
+          "score": "string",
+          "level": "string",
+          "levelText": "string",
+          "title": "string",
+          "type": "string"
+        }
+      ]
+    },
+    "startsIcon": "string",
+    "userId": "string",
+    "creditLevel": "string",
+    "sellerId": "string",
+    "pcShopUrl": "string",
+    "creditLevelIcon": "string",
+    "shopId": "string",
+    "sellerType": "string",
+    "encryptUid": "string"
+  },
+  "item": {
+    "vagueSellCount": "string",
+    "images": {
+      "<array>": [
+        "string"
+      ]
+    },
+    "title": "string",
+    "itemId": "string",
+    "rightFloatIcons": {
+      "<array>": [
+        {
+          "disabled": "string",
+          "iconUrl": "string",
+          "text": "string",
+          "type": "string",
+          "events": {
+            "<array>": [
+              {
+                "fields": {
+                  "timeMovingId": "string",
+                  "itemId": "string",
+                  "liveId": "string"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "useWirelessDesc": "string",
+    "qrCode": "string",
+    "pcADescUrl": "string",
+    "bottomIcons": {
+      "<array>": []
+    },
+    "spuId": "string",
+    "titleIcon": "string"
+  },
+  "feature": {
+    "pcResistDetail": "string",
+    "tmwOverseasScene": "string",
+    "pcIdentityRisk": "string"
+  },
+  "plusViewVO": {
+    "askAnswerVO": {
+      "ext": {
+        "skeletonImg": "string"
+      },
+      "hit": "string"
+    },
+    "addCartActionVO": {
+      "ext": {
+        "type": "string",
+        "frequency": "string"
+      },
+      "hit": "string"
+    },
+    "wangwangFlowSplitVO": {
+      "hit": "string"
+    },
+    "tabPlaceholderVO": {
+      "hit": "string"
+    },
+    "industryParamVO": {
+      "hit": "string",
+      "enhanceParamList": {
+        "<array>": [
+          {
+            "valueName": "string",
+            "propertyName": "string",
+            "structPv": "string"
+          }
+        ]
+      },
+      "basicParamList": {
+        "<array>": [
+          {
+            "valueName": "string",
+            "propertyName": "string"
+          }
+        ]
+      }
+    },
+    "jumpNavigationLoadingOptiVO": {
+      "spm": "string",
+      "hit": "string"
+    },
+    "commentListVO": {
+      "ext": {
+        "countShow": "string"
+      },
+      "hit": "string"
+    },
+    "pcFrontSkuQuantityLimitVO": {
+      "hit": "string"
+    },
+    "guessLikeVO": {
+      "hit": "string"
+    },
+    "rankVO": {
+      "hit": "string"
+    },
+    "imageSearchVO": {
+      "ext": {
+        "textList": {
+          "<array>": [
+            "string"
+          ]
+        }
+      },
+      "spm": "string",
+      "hit": "string"
+    },
+    "reportEntranceVO": {
+      "spm": "string",
+      "hit": "string"
+    },
+    "headAtmosphereBeltVO": {
+      "eventParam": {
+        "code": "string"
+      },
+      "icon": "string",
+      "bgColors": {
+        "<array>": [
+          "string"
+        ]
+      },
+      "textColor": "string",
+      "valid": "string",
+      "actionType": "string",
+      "hit": "string",
+      "text": "string",
+      "actionParam": {
+        "timeActionType": "string",
+        "leftTime": "string",
+        "timeActionText": "string"
+      }
+    },
+    "buyParamVO": {
+      "ext": {
+        "autoApplCoupSource": "string",
+        "needAutoApplCoup": "string"
+      },
+      "hit": "string"
+    }
+  },
+  "skuCore": {
+    "skuItem": {
+      "renderSku": "string",
+      "itemStatus": "number",
+      "unitBuy": "number"
+    },
+    "sku2info": {
+      "<dynamic-key>": {
+        "<variants>": [
+          {
+            "<variants>": [
+              {
+                "<variants>": [
+                  {
+                    "<variants>": [
+                      {
+                        "moreQuantity": "string",
+                        "quantity": "number",
+                        "logisticsTime": "string",
+                        "price": {
+                          "priceTitle": "string",
+                          "priceColorNew": "string",
+                          "priceText": "string",
+                          "priceDesc": "string",
+                          "priceMoney": "string"
+                        },
+                        "limit": "string",
+                        "quantityDisplayValue": "number",
+                        "quantityText": "string",
+                        "buyExParams": {
+                          "mi_id": "string"
+                        },
+                        "subPrice": {
+                          "priceColor": "string",
+                          "priceTitle": "string",
+                          "priceColorNew": "string",
+                          "priceBgColor": "string",
+                          "priceTitleColor": "string",
+                          "priceText": "string",
+                          "priceMoney": "string"
+                        }
+                      },
+                      {
+                        "moreQuantity": "string",
+                        "quantity": "number",
+                        "logisticsTime": "string",
+                        "price": {
+                          "priceTitle": "string",
+                          "priceColorNew": "string",
+                          "priceText": "string",
+                          "priceMoney": "string"
+                        },
+                        "limit": "string",
+                        "quantityDisplayValue": "number",
+                        "cartParam": {
+                          "addCartCheck": "string"
+                        },
+                        "quantityText": "string",
+                        "buyExParams": {
+                          "mi_id": "string"
+                        },
+                        "subPrice": {
+                          "priceColor": "string",
+                          "priceTitle": "string",
+                          "priceColorNew": "string",
+                          "priceBgColor": "string",
+                          "priceTitleColor": "string",
+                          "priceText": "string",
+                          "priceMoney": "string"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "moreQuantity": "string",
+                    "quantity": "number",
+                    "logisticsTime": "string",
+                    "price": {
+                      "priceTitle": "string",
+                      "priceColorNew": "string",
+                      "priceText": "string",
+                      "priceMoney": "string"
+                    },
+                    "limit": "string",
+                    "quantityDisplayValue": "number",
+                    "cartParam": {
+                      "addCartCheck": "string"
+                    },
+                    "quantityText": "string",
+                    "buyExParams": {
+                      "mi_id": "string"
+                    },
+                    "subPrice": {
+                      "priceColor": "string",
+                      "priceTitle": "string",
+                      "priceColorNew": "string",
+                      "priceBgColor": "string",
+                      "priceTitleColor": "string",
+                      "priceText": "string",
+                      "priceMoney": "string"
+                    }
+                  }
+                ]
+              },
+              {
+                "moreQuantity": "string",
+                "quantity": "number",
+                "logisticsTime": "string",
+                "price": {
+                  "priceTitle": "string",
+                  "priceColorNew": "string",
+                  "priceText": "string",
+                  "priceMoney": "string"
+                },
+                "limit": "string",
+                "quantityDisplayValue": "number",
+                "cartParam": {
+                  "addCartCheck": "string"
+                },
+                "quantityText": "string",
+                "buyExParams": {
+                  "mi_id": "string"
+                },
+                "subPrice": {
+                  "priceColor": "string",
+                  "priceTitle": "string",
+                  "priceColorNew": "string",
+                  "priceBgColor": "string",
+                  "priceTitleColor": "string",
+                  "priceText": "string",
+                  "priceMoney": "string"
+                }
+              }
+            ]
+          },
+          {
+            "moreQuantity": "string",
+            "quantity": "number",
+            "logisticsTime": "string",
+            "price": {
+              "priceTitle": "string",
+              "priceColorNew": "string",
+              "priceText": "string",
+              "priceMoney": "string"
+            },
+            "limit": "string",
+            "quantityDisplayValue": "number",
+            "cartParam": {
+              "addCartCheck": "string"
+            },
+            "quantityText": "string",
+            "buyExParams": {
+              "mi_id": "string"
+            },
+            "subPrice": {
+              "priceColor": "string",
+              "priceTitle": "string",
+              "priceColorNew": "string",
+              "priceBgColor": "string",
+              "priceTitleColor": "string",
+              "priceText": "string",
+              "priceMoney": "string"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "params": {
+    "trackParams": {
+      "detailabtestdetail": "string"
+    },
+    "safeParams": {
+      "mi_id": "string"
+    },
+    "aplusParams": "string"
+  },
+  "skuBase": {
+    "components": {
+      "<array>": []
+    },
+    "skus": {
+      "<array>": [
+        {
+          "propPath": "string",
+          "skuId": "string"
+        }
+      ]
+    },
+    "props": {
+      "<array>": [
+        {
+          "hasGroupTags": "string",
+          "packProp": "string",
+          "shouldGroup": "string",
+          "comboProperty": "string",
+          "values": {
+            "<array>": [
+              {
+                "comboPropertyValue": "string",
+                "vid": "string",
+                "corner": {},
+                "image": "string",
+                "name": "string",
+                "selected": "boolean",
+                "empty": "boolean"
+              },
+              {
+                "comboPropertyValue": "string",
+                "vid": "string",
+                "corner": {
+                  "cornerBackgroundColor": "string",
+                  "skuCornerIcon": "string",
+                  "cornerPVPath": "string",
+                  "cornerBorderColor": "string",
+                  "cornerTextColor": "string",
+                  "cornerText": "string"
+                },
+                "image": "string",
+                "name": "string",
+                "selected": "boolean",
+                "empty": "boolean"
+              }
+            ]
+          },
+          "hasImage": "string",
+          "pid": "string",
+          "bigImageMode": "string",
+          "nameDesc": "string",
+          "name": "string",
+          "showSizeRecommend": "string",
+          "valueMap": {
+            "<dynamic-key>": {
+              "<variants>": [
+                {
+                  "<variants>": [
+                    {
+                      "comboPropertyValue": "string",
+                      "vid": "string",
+                      "corner": {},
+                      "image": "string",
+                      "name": "string",
+                      "selected": "boolean",
+                      "empty": "boolean"
+                    },
+                    {
+                      "comboPropertyValue": "string",
+                      "vid": "string",
+                      "corner": {
+                        "cornerBackgroundColor": "string",
+                        "skuCornerIcon": "string",
+                        "cornerPVPath": "string",
+                        "cornerBorderColor": "string",
+                        "cornerTextColor": "string",
+                        "cornerText": "string"
+                      },
+                      "image": "string",
+                      "name": "string",
+                      "selected": "boolean",
+                      "empty": "boolean"
+                    }
+                  ]
+                },
+                {
+                  "comboPropertyValue": "string",
+                  "vid": "string",
+                  "corner": {},
+                  "image": "string",
+                  "name": "string",
+                  "selected": "boolean",
+                  "empty": "boolean"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "plusViewFieldMappingVO": {
+    "headAtmosphere": {
+      "<array>": [
+        {
+          "headAtmosphereBeltVO": {
+            "eventParam": {
+              "code": "string"
+            },
+            "icon": "string",
+            "valid": "string",
+            "hit": "string",
+            "countdownType": "string",
+            "leftTime": "string",
+            "text": "string",
+            "countdownText": "string",
+            "bgColors": {
+              "<array>": [
+                "string"
+              ]
+            },
+            "textColor": "string",
+            "eventCode": "string",
+            "actionType": "string",
+            "actionParam": {
+              "timeActionType": "string",
+              "leftTime": "string",
+              "timeActionText": "string"
+            }
+          }
+        },
+        {
+          "rankEndorsePcDetailVO": {
+            "bizType": "string",
+            "bizTypeName": "string",
+            "icon": "string",
+            "title": "string",
+            "bizName": "string",
+            "bizId": "string",
+            "url": "string",
+            "actionType": "string",
+            "bizNumber": "string"
+          }
+        }
+      ]
+    }
+  },
+  "pcTrade": {
+    "buyNowUrl": "string",
+    "pcCartParam": {
+      "areaId": "string",
+      "addressId": "string",
+      "mi_id": "string"
+    },
+    "pcBuyExParams": {
+      "mi_id": "string"
+    },
+    "pcBuyParams": {
+      "virtual": "string",
+      "buy_now": "string",
+      "auction_type": "string",
+      "x-uid": "string",
+      "title": "string",
+      "buyer_from": "string",
+      "page_from_type": "string",
+      "detailIsLimit": "string",
+      "who_pay_ship": "string",
+      "rootCatId": "string",
+      "routeToNewPc": "string",
+      "auto_post": "string",
+      "seller_nickname": "string",
+      "photo_url": "string",
+      "current_price": "string",
+      "region": "string",
+      "seller_id": "string",
+      "etm": "string"
+    },
+    "tradeType": "number"
+  },
+  "componentsVO": {
+    "headImageVO": {
+      "images": {
+        "<array>": [
+          "string"
+        ]
+      },
+      "videos": {
+        "<array>": []
+      }
+    },
+    "headerVO": {
+      "logoJumpUrl": "string",
+      "mallLogo": "string",
+      "searchText": "string",
+      "buttons": {
+        "<array>": [
+          {
+            "subTitle": {},
+            "background": {
+              "alpha": "string",
+              "disabledAlpha": "string"
+            },
+            "disabled": "string",
+            "title": {
+              "text": "string"
+            },
+            "type": "string",
+            "events": {
+              "<array>": [
+                {
+                  "type": "string",
+                  "fields": {
+                    "url": "string"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "storeCardVO": {
+      "buttons": {
+        "<array>": [
+          {
+            "image": {
+              "imageUrl": "string",
+              "gifAnimated": "string"
+            },
+            "disabled": "string",
+            "title": {
+              "text": "string"
+            },
+            "type": "string"
+          },
+          {
+            "image": {
+              "imageUrl": "string",
+              "gifAnimated": "string"
+            },
+            "disabled": "string",
+            "title": {
+              "text": "string"
+            },
+            "type": "string",
+            "events": {
+              "<array>": [
+                {
+                  "type": "string",
+                  "fields": {
+                    "url": "string"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "overallScore": "string",
+      "shopIcon": "string",
+      "shopName": "string",
+      "evaluates": {
+        "<array>": [
+          {
+            "score": "string",
+            "title": "string"
+          }
+        ]
+      },
+      "startsIcon": "string",
+      "shopUrl": "string",
+      "labelList": {
+        "<array>": [
+          {
+            "contentDesc": "string"
+          }
+        ]
+      },
+      "creditLevel": "string",
+      "creditLevelIcon": "string",
+      "sellerType": "string",
+      "starNum": "string"
+    },
+    "titleVO": {
+      "salesDesc": "string",
+      "subTitles": {
+        "<array>": [
+          {
+            "title": "string"
+          }
+        ]
+      },
+      "title": {
+        "titleBeforeIcon": "string",
+        "title": "string"
+      }
+    },
+    "debugVO": {
+      "traceId": "string",
+      "host": "string"
+    },
+    "rateVO": {
+      "keywords": {
+        "<array>": [
+          {
+            "labelId": "string",
+            "count": "string",
+            "title": "string",
+            "status": "string"
+          }
+        ]
+      },
+      "totalCount": "string",
+      "favorableRate": {},
+      "group": {
+        "items": {
+          "<array>": [
+            {
+              "dateTime": "string",
+              "highLightPositions": {
+                "<array>": []
+              },
+              "memberLevel": "string",
+              "createTimeInterval": "string",
+              "media": {
+                "<array>": [
+                  {
+                    "imageUrl": "string",
+                    "type": "string"
+                  }
+                ]
+              },
+              "userName": "string",
+              "headPic": "string",
+              "content": "string",
+              "repurchaseCountText": "string",
+              "mediaSize": "string",
+              "feedId": "string",
+              "skuInfo": "string",
+              "tmallMemberLevel": "string"
+            },
+            {
+              "dateTime": "string",
+              "highLightPositions": {
+                "<array>": []
+              },
+              "memberLevel": "string",
+              "createTimeInterval": "string",
+              "media": {
+                "<array>": [
+                  {
+                    "videoUrl": "string",
+                    "imageUrl": "string",
+                    "type": "string"
+                  },
+                  {
+                    "imageUrl": "string",
+                    "type": "string"
+                  }
+                ]
+              },
+              "userName": "string",
+              "headPic": "string",
+              "content": "string",
+              "repurchaseCountText": "string",
+              "mediaSize": "string",
+              "feedId": "string",
+              "skuInfo": "string",
+              "tmallMemberLevel": "string"
+            }
+          ]
+        }
+      }
+    },
+    "umpPriceLogVO": {
+      "umpCreateTime": "string",
+      "traceId": "string",
+      "xObjectId": "string",
+      "type": "number",
+      "bcType": "string",
+      "version": "string",
+      "sId": "string",
+      "bS": "string",
+      "sellerId": "string",
+      "dUmpInvoke": "number",
+      "map": "string"
+    },
+    "deliveryVO": {
+      "agingDescColor": "string",
+      "freight": "string",
+      "deliveryFromAddr": "string",
+      "addressId": "string",
+      "deliverToCity": "string",
+      "areaId": "number",
+      "deliveryToAddr": "string",
+      "agingDesc": "string",
+      "deliveryToDistrict": "string"
+    },
+    "o2oVo": {
+      "enableJzLocalizationProduct": "string"
+    },
+    "itemEndorseVO": {
+      "endorseList": {
+        "<array>": [
+          {
+            "textList": {
+              "<array>": [
+                "string"
+              ]
+            },
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "bottomBarVO": {
+      "rightButtons": {
+        "<array>": [
+          {
+            "icon": {
+              "iconFontName": "string",
+              "color": "string",
+              "size": "string",
+              "alpha": "string",
+              "disabledColor": "string",
+              "disabledAlpha": "string"
+            },
+            "disabled": "string",
+            "title": {
+              "color": "string",
+              "alpha": "string",
+              "fontSize": "string",
+              "bold": "string",
+              "text": "string",
+              "disabledColor": "string",
+              "disabledAlpha": "string"
+            },
+            "type": "string"
+          }
+        ]
+      },
+      "buyInMobile": "string",
+      "leftButtons": {
+        "<array>": [
+          {
+            "background": {
+              "gradientColor": {
+                "<array>": [
+                  "string"
+                ]
+              },
+              "alpha": "string",
+              "disabledColor": {
+                "<array>": [
+                  "string"
+                ]
+              },
+              "disabledAlpha": "string"
+            },
+            "disabled": "string",
+            "title": {
+              "color": "string",
+              "alpha": "string",
+              "fontSize": "string",
+              "bold": "string",
+              "text": "string",
+              "disabledColor": "string",
+              "disabledAlpha": "string"
+            },
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "extensionInfoVO": {
+      "infos": {
+        "<array>": [
+          {
+            "hitCanBeEnjoyedAgainAbTest": "string",
+            "title": "string",
+            "type": "string",
+            "items": {
+              "<array>": [
+                {
+                  "detail4Text": {
+                    "<array>": [
+                      {
+                        "bold": "string",
+                        "text": "string",
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "<array>": [
+                      "string"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "title": "string",
+            "type": "string",
+            "items": {
+              "<array>": [
+                {
+                  "icon": "string",
+                  "text": {
+                    "<array>": [
+                      "string"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "title": "string",
+            "type": "string",
+            "items": {
+              "<array>": [
+                {
+                  "text": {
+                    "<array>": [
+                      "string"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "title": "string",
+            "type": "string",
+            "items": {
+              "<array>": [
+                {
+                  "text": {
+                    "<array>": [
+                      "string"
+                    ]
+                  },
+                  "title": "string"
+                }
+              ]
+            }
+          },
+          {
+            "title": "string",
+            "type": "string",
+            "items": {
+              "<array>": [
+                {
+                  "icon": "string",
+                  "text": {
+                    "<array>": [
+                      "string"
+                    ]
+                  },
+                  "title": "string"
+                },
+                {
+                  "icon": "string",
+                  "action": "string",
+                  "text": {
+                    "<array>": [
+                      "string"
+                    ]
+                  },
+                  "title": "string",
+                  "actionLink": "string"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "payVO": {
+      "payConfigList": {
+        "<array>": [
+          {
+            "text": "string"
+          }
+        ]
+      }
+    },
+    "rightBarVO": {
+      "toolkit": {
+        "survey": {
+          "icon": "string",
+          "disabled": "string",
+          "href": "string",
+          "label": "string",
+          "priority": "number",
+          "type": "null"
+        },
+        "webww2": {
+          "openType": "string",
+          "icon": "string",
+          "disabled": "string",
+          "label": "string",
+          "priority": "number",
+          "type": "null"
+        },
+        "cart2": {
+          "icon": "string",
+          "disabled": "string",
+          "href": "string",
+          "label": "string",
+          "priority": "number",
+          "type": "null"
+        },
+        "qrcode": {
+          "priority": "number",
+          "url": "string",
+          "spm": "string",
+          "icon": "string",
+          "disabled": "string",
+          "href": "string",
+          "label": "string",
+          "type": "null"
+        },
+        "plugin": {
+          "icon": "string",
+          "disabled": "string",
+          "href": "string",
+          "label": "string",
+          "priority": "number",
+          "type": "null"
+        },
+        "copyUrl": {
+          "openType": "string",
+          "icon": "string",
+          "disabled": "string",
+          "label": "string",
+          "priority": "number",
+          "type": "null"
+        },
+        "feedback": {
+          "priority": "number",
+          "icon": "string",
+          "disabled": "string",
+          "type": "null"
+        },
+        "report": {
+          "priority": "number",
+          "href": "string",
+          "icon": "string",
+          "label": "string",
+          "disabled": "string",
+          "type": "null"
+        },
+        "backTop": {
+          "disabled": "string",
+          "priority": "number",
+          "type": "null"
+        }
+      },
+      "buyerButtons": {
+        "<array>": [
+          {
+            "icon": "string",
+            "disabled": "string",
+            "href": "string",
+            "label": "string",
+            "priority": "number",
+            "type": "string"
+          },
+          {
+            "icon": "string",
+            "disabled": "string",
+            "label": "string",
+            "priority": "number",
+            "type": "string"
+          },
+          {
+            "icon": "string",
+            "disabled": "string",
+            "priority": "number",
+            "type": "string"
+          },
+          {
+            "disabled": "string",
+            "priority": "number",
+            "type": "string"
+          }
+        ]
+      },
+      "sellerButtons": {
+        "<array>": []
+      }
+    },
+    "priceVO": {
+      "extraPrice": {
+        "priceUnit": "string",
+        "priceColor": "string",
+        "priceTitle": "string",
+        "priceColorNew": "string",
+        "priceBgColor": "string",
+        "priceTitleColor": "string",
+        "priceText": "string",
+        "priceDesc": "string",
+        "priceMoney": "string",
+        "hiddenPrice": "string"
+      },
+      "mainBelt": {
+        "priceBeltImg": "string",
+        "rightBelt": {
+          "extraTextColor": "string",
+          "now": "string",
+          "countdown": "string",
+          "startTime": "string",
+          "endTime": "string",
+          "textColor": "string"
+        },
+        "logo": "string",
+        "beltStyleType": "number"
+      },
+      "price": {
+        "priceUnit": "string",
+        "priceColor": "string",
+        "priceTitle": "string",
+        "priceColorNew": "string",
+        "priceTitleColor": "string",
+        "priceText": "string",
+        "priceDesc": "string",
+        "priceMoney": "string",
+        "hiddenPrice": "string"
+      },
+      "isNewStyle": "string"
+    },
+    "webfontVO": {
+      "enableWebfont": "string"
+    },
+    "tabVO": {
+      "tabList": {
+        "<array>": [
+          {
+            "icon": "string",
+            "name": "string",
+            "sort": "number",
+            "title": "string"
+          },
+          {
+            "name": "string",
+            "sort": "number",
+            "title": "string"
+          }
+        ]
+      }
+    },
+    "rankEndorsePcDetailVO": {
+      "rankTypeName": "string",
+      "rankType": "number",
+      "rankBizName": "string",
+      "rankNumber": "number",
+      "url": "string",
+      "actionType": "string",
+      "rankBizIcon": "string",
+      "rankId": "string",
+      "rankName": "string",
+      "text": "string",
+      "events": {}
+    },
+    "xsRedPacketParamVO": {
+      "trackParams": {
+        "shop_id": "string",
+        "itemId": "string",
+        "skuId": "string",
+        "price1": "string",
+        "price2": "string"
+      },
+      "xsRedPocketParams": {
+        "spm": "string",
+        "sellerId": "string",
+        "xsRedPocketStatus": "string",
+        "tbShopRedPocket": "string",
+        "rootCategory": "string",
+        "leafCategory": "string"
+      }
+    }
+  },
+  "frontendVO": {
+    "skuImageLayoutMode": "string",
+    "isAplusDropPurlHit": "boolean"
+  }
+}

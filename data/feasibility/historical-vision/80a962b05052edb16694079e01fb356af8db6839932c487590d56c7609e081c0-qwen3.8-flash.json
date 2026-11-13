@@ -1,0 +1,61 @@
+{
+  "sha256": "80a962b05052edb16694079e01fb356af8db6839932c487590d56c7609e081c0",
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-13T10:46:00.666+00:00",
+  "prompt_sha256": "59e425e5ef6630c18191139076bb6880e37129aa7114c8747105db3db25fe7dd",
+  "scope": "historical_images_smoke_test_not_new_50_image_sample",
+  "review_status": "pending",
+  "usage": {
+    "prompt_tokens": 1817,
+    "total_tokens": 2268,
+    "completion_tokens": 451,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "image_tokens": 1532,
+      "text_tokens": 285
+    },
+    "completion_tokens_details": {
+      "text_tokens": 451
+    }
+  },
+  "standard_cost_cny": "0.0026713",
+  "actual_billed_cost_cny": null,
+  "returned_model": "qwen3.8-flash",
+  "finish_reason": "stop",
+  "output": {
+    "raw_text": [
+      "NEXT LEVEL",
+      "一套配齐 早晚进阶抗老21",
+      "白天「大红瓶水乳3」",
+      "专研胜肽 组合·VE23",
+      "促生两大抗老蛋白14",
+      "水润更焕亮",
+      "OLAY",
+      "PEPTIDE",
+      "胜肽",
+      "塑颜金纯精粹水",
+      "NEW",
+      "第6代",
+      "OLAY",
+      "PEPTIDE",
+      "胜肽",
+      "塑颜金纯精粹乳",
+      "OLAY",
+      "BIO-MIMIC PEPTIDE",
+      "晚上搭配「全新超红瓶4」",
+      "细胞级自生年轻33",
+      "更根源30 更多维40 更有效41",
+      "受试者28",
+      "自评",
+      "15分钟可感下颌线紧致",
+      "21、指抗皱紧致功效。3、指OLAY塑颜金纯精粹水，OLAY塑颜金纯精粹乳4、指OLAY胜肽专研紧致淡纹精华轻润霜的昵称。33、细胞级自生年轻为创意表达，指胜肽与咖啡酰六肽-9复配能够促进细胞增殖，具有紧致功效。细胞级自生指细胞增殖的创意表达。30、指原料特性，对比上一代，第六代超红瓶的胜肽不止能促蛋白，更能促进生成更多种类的细胞增殖。40、指原料特性，对比上一代，第六代超红瓶的胜肽促更多种类蛋白，促更多型胶原。41、指原料特性，对比上一代，在促胶原蛋白20型，弹性蛋白，基底膜蛋白，原纤维蛋白和纤连蛋白方面有显著提升。28、数据来自2025年宝洁委托北京风铃数智信息科技有限公司针对32名25-40岁中国女性使用OLAY胜肽专研紧致淡纹精华水霜的自我测评，实际效果因人而异。"
+    ],
+    "mechanisms": [],
+    "uncertainties": [
+      "图片未展示具体价格、优惠金额、购买门槛或赠品规格信息。"
+    ]
+  },
+  "status": "ok",
+  "elapsed_seconds": 6.206,
+  "finished_at": "2026-11-13T10:46:06.873+00:00"
+}

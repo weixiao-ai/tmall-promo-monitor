@@ -1,0 +1,7 @@
+{
+  "reason": "user_requested_stage_handoff_before_download_finished",
+  "installer_processes_signaled": 1,
+  "child_processes_signaled": 1,
+  "collection_started": false,
+  "timer_enabled": false
+}

@@ -1,0 +1,43 @@
+{
+  "checked_at": "2026-11-13T10:14:06.537567+00:00",
+  "phase": "ssh_preflight",
+  "ssh": {
+    "host": "8.159.157.142",
+    "user": "root",
+    "port": 22,
+    "authentication": "existing_public_key",
+    "connected": true,
+    "password_used": false
+  },
+  "server": {
+    "os": "Alibaba Cloud Linux 3.2104 U13.2",
+    "cpu_count": 2,
+    "memory_total_kib": 1915892,
+    "memory_available_kib_at_check": 1560680,
+    "disk_free_gib_at_check": 27.8,
+    "default_python": "3.6.8",
+    "available_python311": "3.11.13",
+    "python311_venv": true,
+    "python311_pip": true,
+    "playwright_installed": false,
+    "browser_on_path": false
+  },
+  "created_directories": [
+    {
+      "path": "/opt/tmall-promo-monitor/feasibility",
+      "mode": "0700"
+    },
+    {
+      "path": "/root/.config/tmall-feasibility",
+      "mode": "0700"
+    }
+  ],
+  "pending_inputs": [
+    "watchlist.csv with about 20 products",
+    "88VIP Cookie file placed by user on server",
+    "Bailian API key for phase B only"
+  ],
+  "collection_started": false,
+  "scheduling_enabled": false,
+  "database_changes": false
+}

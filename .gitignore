@@ -1,0 +1,24 @@
+# 系统和缓存
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# 密钥、Cookie、连接配置：一律不进仓库
+.env
+.env.*
+*.cookie
+*cookie*.txt
+*cookie*.json
+secrets/
+*.pem
+*.key
+
+# 浏览器资料目录（里面有登录态）
+browser-profile/
+user-data/
+.playwright/
+
+# 采集到的图片原文件留在服务器，仓库只放清单和哈希
+data/feasibility/**/images/

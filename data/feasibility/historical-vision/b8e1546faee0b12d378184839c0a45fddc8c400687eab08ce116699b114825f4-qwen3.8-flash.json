@@ -1,0 +1,54 @@
+{
+  "sha256": "b8e1546faee0b12d378184839c0a45fddc8c400687eab08ce116699b114825f4",
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-13T10:44:29.570+00:00",
+  "prompt_sha256": "59e425e5ef6630c18191139076bb6880e37129aa7114c8747105db3db25fe7dd",
+  "scope": "historical_images_smoke_test_not_new_50_image_sample",
+  "review_status": "pending",
+  "usage": {
+    "prompt_tokens": 912,
+    "total_tokens": 1230,
+    "completion_tokens": 318,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "image_tokens": 627,
+      "text_tokens": 285
+    },
+    "completion_tokens_details": {
+      "text_tokens": 318
+    }
+  },
+  "standard_cost_cny": "0.0015882",
+  "actual_billed_cost_cny": null,
+  "returned_model": "qwen3.8-flash",
+  "finish_reason": "stop",
+  "output": {
+    "raw_text": [
+      "大红瓶水150ml+大红瓶乳100ml",
+      "+大红瓶眼霜15g+大红瓶面霜50g",
+      "买4享近8件正装量",
+      "大红瓶乳35ml*3+大红瓶水50ml*3+大红瓶面霜14g*3",
+      "+胜肽面膜*5片+礼盒*1"
+    ],
+    "mechanisms": [
+      {
+        "type": "买赠",
+        "evidence_text": "买4享近8件正装量",
+        "amount_yuan": null,
+        "threshold_yuan": null,
+        "quantity": "4",
+        "gifts": [],
+        "applicable_spec": "大红瓶水150ml+大红瓶乳100ml+大红瓶眼霜15g+大红瓶面霜50g",
+        "conditions": []
+      }
+    ],
+    "uncertainties": [
+      "“近”为模糊限定词，具体件数未明确说明。",
+      "图片底部文字（大红瓶乳35ml*3...）与上方主文案（买4享近8件...）之间的对应关系未在图中明示。",
+      "图片中展示的具体赠品实物数量与文案描述的数量是否一致无法从视觉直接确认。"
+    ]
+  },
+  "status": "ok",
+  "elapsed_seconds": 4.951,
+  "finished_at": "2026-11-13T10:44:34.521+00:00"
+}

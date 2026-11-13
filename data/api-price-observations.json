@@ -1,0 +1,257 @@
+{
+  "kind": "verified_api_price_extract",
+  "observations": [
+    {
+      "observation_id": "api-adjust-1794560363412-5947899423610",
+      "platform": "tmall",
+      "shop": {
+        "id": "68491548",
+        "name": "olay官方旗舰店"
+      },
+      "product": {
+        "id": "13106528311",
+        "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润"
+      },
+      "variant": {
+        "id": "5947899423610",
+        "name": "【三步紧致抗老】大红瓶水乳+精华"
+      },
+      "source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5947899423610&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+      "observed_at": "2026-11-13T09:04:30.371Z",
+      "entry_context": "user_provided_campaign_link; same_adjust_response_all_skus",
+      "browser_context": "authorized_existing_browser_login; eligibility_not_verified",
+      "status": "partial",
+      "prices": {
+        "currency": "CNY",
+        "before_fen": 63900,
+        "displayed_fen": 50232,
+        "displayed_label": "补贴后",
+        "estimated_coupon_fen": null
+      },
+      "activity": {},
+      "offers": [],
+      "images": [],
+      "raw_evidence": {
+        "method": "Chrome DevTools Network Preview and Response; manually transcribed allowlisted fields",
+        "api": "mtop.taobao.pcdetail.data.adjust",
+        "api_version": "1.0",
+        "endpoint": "https://h5api.m.tmall.com/h5/mtop.taobao.pcdetail.data.adjust/1.0/",
+        "format": "JSONP",
+        "ret": [
+          "SUCCESS::调用成功"
+        ],
+        "request_at": "2026-11-13T08:59:23.412Z",
+        "trigger_source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5965926491502&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+        "trigger_selected_sku_id": "5965926491502",
+        "price_path": "data.skuCore.sku2info.5947899423610.price",
+        "subprice_path": "data.skuCore.sku2info.5947899423610.subPrice",
+        "price": {
+          "priceMoney": "63900",
+          "priceText": "639",
+          "priceTitle": "优惠前"
+        },
+        "subPrice": {
+          "priceMoney": "50232",
+          "priceText": "502.32",
+          "priceTitle": "补贴后"
+        }
+      },
+      "notes": [
+        "同一接口响应内的全部4个SKU价格；SKU名称沿用此前已核实的ID映射。",
+        "source_url仅将实际触发页面的skuId替换为本行SKU以便定位；实际请求页面见trigger_source_url。",
+        "仅保存从接口响应核对的价格字段，不是完整原始响应；无Cookie、签名、买家地址等字段。",
+        "本批为价格专项采集，未重新采集或归档图片，未将旧图片冒充本次图片。",
+        "未将当前所选SKU的优惠组件复制给其他SKU；本次不推断成交价或商家降价。"
+      ]
+    },
+    {
+      "observation_id": "api-adjust-1794560363412-5855455561209",
+      "platform": "tmall",
+      "shop": {
+        "id": "68491548",
+        "name": "olay官方旗舰店"
+      },
+      "product": {
+        "id": "13106528311",
+        "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润"
+      },
+      "variant": {
+        "id": "5855455561209",
+        "name": "【三步滋润抗老】大红瓶水乳+面霜"
+      },
+      "source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5855455561209&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+      "observed_at": "2026-11-13T09:04:30.371Z",
+      "entry_context": "user_provided_campaign_link; same_adjust_response_all_skus",
+      "browser_context": "authorized_existing_browser_login; eligibility_not_verified",
+      "status": "partial",
+      "prices": {
+        "currency": "CNY",
+        "before_fen": 64900,
+        "displayed_fen": 51112,
+        "displayed_label": "补贴后",
+        "estimated_coupon_fen": null
+      },
+      "activity": {},
+      "offers": [],
+      "images": [],
+      "raw_evidence": {
+        "method": "Chrome DevTools Network Preview and Response; manually transcribed allowlisted fields",
+        "api": "mtop.taobao.pcdetail.data.adjust",
+        "api_version": "1.0",
+        "endpoint": "https://h5api.m.tmall.com/h5/mtop.taobao.pcdetail.data.adjust/1.0/",
+        "format": "JSONP",
+        "ret": [
+          "SUCCESS::调用成功"
+        ],
+        "request_at": "2026-11-13T08:59:23.412Z",
+        "trigger_source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5965926491502&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+        "trigger_selected_sku_id": "5965926491502",
+        "price_path": "data.skuCore.sku2info.5855455561209.price",
+        "subprice_path": "data.skuCore.sku2info.5855455561209.subPrice",
+        "price": {
+          "priceMoney": "64900",
+          "priceText": "649",
+          "priceTitle": "优惠前"
+        },
+        "subPrice": {
+          "priceMoney": "51112",
+          "priceText": "511.12",
+          "priceTitle": "补贴后"
+        }
+      },
+      "notes": [
+        "同一接口响应内的全部4个SKU价格；SKU名称沿用此前已核实的ID映射。",
+        "source_url仅将实际触发页面的skuId替换为本行SKU以便定位；实际请求页面见trigger_source_url。",
+        "仅保存从接口响应核对的价格字段，不是完整原始响应；无Cookie、签名、买家地址等字段。",
+        "本批为价格专项采集，未重新采集或归档图片，未将旧图片冒充本次图片。",
+        "未将当前所选SKU的优惠组件复制给其他SKU；本次不推断成交价或商家降价。"
+      ]
+    },
+    {
+      "observation_id": "api-adjust-1794560363412-5965926491502",
+      "platform": "tmall",
+      "shop": {
+        "id": "68491548",
+        "name": "olay官方旗舰店"
+      },
+      "product": {
+        "id": "13106528311",
+        "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润"
+      },
+      "variant": {
+        "id": "5965926491502",
+        "name": "【四步全套抗老】大红瓶水乳+面霜+眼霜"
+      },
+      "source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5965926491502&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+      "observed_at": "2026-11-13T09:04:30.371Z",
+      "entry_context": "user_provided_campaign_link; same_adjust_response_all_skus",
+      "browser_context": "authorized_existing_browser_login; eligibility_not_verified",
+      "status": "partial",
+      "prices": {
+        "currency": "CNY",
+        "before_fen": 85100,
+        "displayed_fen": 68888,
+        "displayed_label": "补贴后",
+        "estimated_coupon_fen": null
+      },
+      "activity": {},
+      "offers": [],
+      "images": [],
+      "raw_evidence": {
+        "method": "Chrome DevTools Network Preview and Response; manually transcribed allowlisted fields",
+        "api": "mtop.taobao.pcdetail.data.adjust",
+        "api_version": "1.0",
+        "endpoint": "https://h5api.m.tmall.com/h5/mtop.taobao.pcdetail.data.adjust/1.0/",
+        "format": "JSONP",
+        "ret": [
+          "SUCCESS::调用成功"
+        ],
+        "request_at": "2026-11-13T08:59:23.412Z",
+        "trigger_source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5965926491502&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+        "trigger_selected_sku_id": "5965926491502",
+        "price_path": "data.skuCore.sku2info.5965926491502.price",
+        "subprice_path": "data.skuCore.sku2info.5965926491502.subPrice",
+        "price": {
+          "priceMoney": "85100",
+          "priceText": "851",
+          "priceTitle": "优惠前"
+        },
+        "subPrice": {
+          "priceMoney": "68888",
+          "priceText": "688.88",
+          "priceTitle": "补贴后"
+        }
+      },
+      "notes": [
+        "同一接口响应内的全部4个SKU价格；SKU名称沿用此前已核实的ID映射。",
+        "source_url仅将实际触发页面的skuId替换为本行SKU以便定位；实际请求页面见trigger_source_url。",
+        "仅保存从接口响应核对的价格字段，不是完整原始响应；无Cookie、签名、买家地址等字段。",
+        "本批为价格专项采集，未重新采集或归档图片，未将旧图片冒充本次图片。",
+        "未将当前所选SKU的优惠组件复制给其他SKU；本次不推断成交价或商家降价。"
+      ]
+    },
+    {
+      "observation_id": "api-adjust-1794560363412-6119985088923",
+      "platform": "tmall",
+      "shop": {
+        "id": "68491548",
+        "name": "olay官方旗舰店"
+      },
+      "product": {
+        "id": "13106528311",
+        "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润"
+      },
+      "variant": {
+        "id": "6119985088923",
+        "name": "【四步高能抗老】大红瓶水乳+面霜+精华"
+      },
+      "source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=6119985088923&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+      "observed_at": "2026-11-13T09:04:30.371Z",
+      "entry_context": "user_provided_campaign_link; same_adjust_response_all_skus",
+      "browser_context": "authorized_existing_browser_login; eligibility_not_verified",
+      "status": "partial",
+      "prices": {
+        "currency": "CNY",
+        "before_fen": 85100,
+        "displayed_fen": 68888,
+        "displayed_label": "补贴后",
+        "estimated_coupon_fen": null
+      },
+      "activity": {},
+      "offers": [],
+      "images": [],
+      "raw_evidence": {
+        "method": "Chrome DevTools Network Preview and Response; manually transcribed allowlisted fields",
+        "api": "mtop.taobao.pcdetail.data.adjust",
+        "api_version": "1.0",
+        "endpoint": "https://h5api.m.tmall.com/h5/mtop.taobao.pcdetail.data.adjust/1.0/",
+        "format": "JSONP",
+        "ret": [
+          "SUCCESS::调用成功"
+        ],
+        "request_at": "2026-11-13T08:59:23.412Z",
+        "trigger_source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5965926491502&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+        "trigger_selected_sku_id": "5965926491502",
+        "price_path": "data.skuCore.sku2info.6119985088923.price",
+        "subprice_path": "data.skuCore.sku2info.6119985088923.subPrice",
+        "price": {
+          "priceMoney": "85100",
+          "priceText": "851",
+          "priceTitle": "优惠前"
+        },
+        "subPrice": {
+          "priceMoney": "68888",
+          "priceText": "688.88",
+          "priceTitle": "补贴后"
+        }
+      },
+      "notes": [
+        "同一接口响应内的全部4个SKU价格；SKU名称沿用此前已核实的ID映射。",
+        "source_url仅将实际触发页面的skuId替换为本行SKU以便定位；实际请求页面见trigger_source_url。",
+        "仅保存从接口响应核对的价格字段，不是完整原始响应；无Cookie、签名、买家地址等字段。",
+        "本批为价格专项采集，未重新采集或归档图片，未将旧图片冒充本次图片。",
+        "未将当前所选SKU的优惠组件复制给其他SKU；本次不推断成交价或商家降价。"
+      ]
+    }
+  ]
+}

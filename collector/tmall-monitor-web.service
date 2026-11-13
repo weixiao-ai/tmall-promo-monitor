@@ -1,0 +1,12 @@
+[Unit]
+Description=Tmall promo monitor web backend
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/tmall-promo-monitor/feasibility
+ExecStart=/opt/tmall-promo-monitor/feasibility/.venv/bin/python -m collector.web --port 8601
+Restart=on-failure
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

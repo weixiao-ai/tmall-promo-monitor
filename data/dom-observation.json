@@ -1,0 +1,96 @@
+{
+  "observations": [
+    {
+      "observation_id": "dom-20261113T084633467Z-5947899423610",
+      "platform": "tmall",
+      "shop": {
+        "id": "68491548",
+        "name": "olay官方旗舰店"
+      },
+      "product": {
+        "id": "13106528311",
+        "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润"
+      },
+      "variant": {
+        "id": "5947899423610",
+        "name": "【三步紧致抗老】大红瓶水乳+精华"
+      },
+      "observed_at": "2026-11-13T08:46:33.467Z",
+      "source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5947899423610&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+      "entry_context": "user_provided_campaign_link",
+      "browser_context": "authorized_existing_browser_login; eligibility_not_verified",
+      "status": "partial",
+      "prices": {
+        "currency": "CNY",
+        "before_fen": 63900,
+        "displayed_fen": 50232,
+        "displayed_label": "补贴后",
+        "estimated_coupon_fen": null
+      },
+      "activity": {
+        "name": null,
+        "evidence": "本次仅提取DOM文字，活动名位于图片横幅，尚未识别。"
+      },
+      "offers": [
+        {
+          "label": "巅峰加补",
+          "state": "applied",
+          "amount_fen": 7668,
+          "evidence": "巅峰加补76.68元",
+          "conditions_verified": false
+        },
+        {
+          "label": "满480减60",
+          "state": "applied",
+          "amount_fen": 6000,
+          "threshold_fen": 48000,
+          "evidence": "满480减60",
+          "conditions_verified": false
+        }
+      ],
+      "images": [
+        {
+          "role": "sku_display",
+          "position": 1,
+          "url": "https://gw.alicdn.com/bao/uploaded/i1/749391658/O1CN01ChXaI7pGnpF1chua_!!749391658.jpg_.webp"
+        },
+        {
+          "role": "gallery",
+          "position": 1,
+          "url": "https://gw.alicdn.com/imgextra/O1CN01bmgh51ZRP3F1WPjS_!!749391658-0-yinheaigc.jpg_q50.jpg_.webp"
+        },
+        {
+          "role": "gallery",
+          "position": 2,
+          "url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01V41v8J9yXnK1WPjS_!!4611686018427383594-0-item_pic.jpg_q50.jpg_.webp"
+        },
+        {
+          "role": "gallery",
+          "position": 3,
+          "url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01R6mK5aqPXMJ1WPjS_!!749391658.png_q50.jpg_.webp"
+        },
+        {
+          "role": "gallery",
+          "position": 4,
+          "url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN01NOgx3S6oX0C2BxNI_!!749391658.jpg_q50.jpg_.webp"
+        },
+        {
+          "role": "gallery",
+          "position": 5,
+          "url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN011aqvKwwQNkG1WPjS_!!749391658.png_q50.jpg_.webp"
+        }
+      ],
+      "raw_evidence": {
+        "method": "rendered_dom_to_json",
+        "all_sku_prices_collected": false,
+        "activity_status": "image_banner_not_read",
+        "product_text": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润\n已售 5万+\n可开发票\n407人评价\"整体不错\"\n超2千回头客\n超4万人加购\n补贴后\n￥\n502.32\n优惠前￥639\n距结束\n07:13:25\n已享受:\n巅峰加补76.68元\n满480减60\n胜肽保湿套装\n热销榜·第2名\n"
+      },
+      "notes": [
+        "浏览器加载页面后一次DOM读取返回结构化数据，不是淘宝官方API响应。",
+        "本次未运行图片识别，活动名和图片文案保持未识别。",
+        "优惠状态由可再享变为已享受，不能据金额差异断言商家调价。"
+      ]
+    }
+  ]
+}

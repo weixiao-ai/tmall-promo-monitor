@@ -1,0 +1,21 @@
+# 竞品活动监测
+
+- 使用用户授权的淘宝账号采集可见页面。淘宝Cookie只能加密后存库，密钥放服务器环境变量，不进代码、提交、日志、接口返回和报告，网页上不回显；不保存淘宝密码和收货地址（2026-11-13用户定：私人使用，Cookie登录为主，保留扫码登录备用）。
+- 表结构以`docs/data-model-draft-20261113.md`为准，旧的SQLite加复制到MySQL的结构已作废。
+- 保存完整来源链接。活动入口参数可能影响价格，不擅自删除。
+- 以商品、SKU、观察环境和采集时间定位记录；每次观察追加快照，不覆盖历史。
+- 每次采集同时保存图片URL与实际图片文件。按文件SHA-256去重，保留每次快照关联的具体图片版本；不能仅按URL跳过下载。
+- 导出带图表格时优先读取对应快照的本地归档，不以源站最新图片替换历史版本。
+- 补归档记录实际归档时间和来源，不把后续下载的图片冒充采集当时的图片。下载失败保留失败记录并可重试。
+- 区分商品轮播图和SKU展示图；同一URL再次出现也记录本次关联及顺序。
+- 不将“优惠前”改称原价；不把预计券后价当成交价；不将“享正装量”改写成赠送正装。
+- 页面变化异步发生，切换SKU后核对所选SKU、价格、优惠和图片全部更新再入库。
+- 仅采图链接不能证明图片内容未变；未下载校验时不生成内容哈希或声称已检测图片变化。
+- 非平凡改动更新WORKLOG.md，运行与风险匹配的验证。
+- 分工（2026-11-13晚用户改定）：采集代码、服务器操作也由Claude直接做，不再派给Codex。工单在`docs/tickets/`，当前阶段和已定决策见`docs/data-model-draft-20261113.md`第0节和第7节。服务器为`root@8.159.157.142`，本机SSH密钥可直连，代码在`/opt/tmall-promo-monitor/feasibility`。
+- 天猫商品页首屏数据在`window.__ICE_APP_CONTEXT__.loaderData.home.data.res`，结构同`pcdetail.data.adjust`的data，带全部规格价格；详情图来自`mtop.taobao.detail.getdesc`。其中`deliveryVO`、`getaddresslist`含收货地址，`plusViewVO.headAtmosphereBeltVO`是账号专属提示，都不保存。
+- 比较图片前后版本时，两边必须用同一种取图规则（都取原图）。下午旧样例存的是`_q50.jpg_.webp`压缩图，和现在的原图哈希不同，不能据此判定换图。
+- 采集时遇到滑块或其他验证页面，停止这一轮并记录，不绕过、不自动完成验证。不下单、不领券、不改账号设置。
+- 服务器定时任务（2026-11-13挂上，服务器时区为北京时间）：`collector/collect-run.sh`每天0:30、12:00、20:30按清单采一轮，结果在服务器`results/full/<批次>/`，运行日志`results/collect-cron.log`；`collector/cookie-watch.sh`每2小时观察一次登录状态，72小时后自删。两者共用`/tmp/tmall-browser.lock`，同一时间只开一个浏览器。改清单就改服务器上的`data/feasibility/watchlist.csv`并同步回本地。
+- 网页（2026-11-13部署，用户要求不加密码）：`http://8.159.157.142/monitor/`，文件是服务器`/usr/share/nginx/html/monitor/index.html`，用nginx默认站点直接提供，没有改nginx配置。现在放的是`demo/build_app.py`生成的演示版，数据写死在页面里，不会随定时采集更新。更新方法：本地重新生成后`scp "demo/竞品监测后台演示.html" root@8.159.157.142:/usr/share/nginx/html/monitor/index.html`。`/opt/tmall-promo-monitor`保持700权限，不为网页放宽。
+- 首屏截图（2026-11-13用户定）：不打码，原样保存。截图里有淘宝昵称、收货城市和区、账号消费券提示，网站又没有密码，这一点用户已知情。打码代码`MASK_JS`保留在`collector/collect_once.py`，恢复时在`first_screen`里重新调用。

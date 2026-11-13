@@ -1,0 +1,24 @@
+{
+  "models": [
+    "qwen3.8-flash",
+    "qwen3.8-max"
+  ],
+  "scope": "historical_images_smoke_test_not_new_50_image_sample",
+  "image_count": 9,
+  "prompt_sha256": "59e425e5ef6630c18191139076bb6880e37129aa7114c8747105db3db25fe7dd",
+  "created_at": "2026-11-13T10:44:19.404+00:00",
+  "region": "cn-beijing",
+  "pricing_checked_date": "2026-11-13",
+  "pricing_source": "https://help.aliyun.com/zh/model-studio/model-pricing",
+  "standard_rates_cny_per_million": {
+    "qwen3.8-flash": [
+      "0.8",
+      "2.7"
+    ],
+    "qwen3.8-max": [
+      "12",
+      "36"
+    ]
+  },
+  "cost_note": "按实际Token和标准单价估算，不含缓存折扣或免费额度，不是账单扣费"
+}

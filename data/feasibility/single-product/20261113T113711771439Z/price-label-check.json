@@ -1,0 +1,25 @@
+{
+  "started_at": "2026-11-13T11:38:25.466+00:00",
+  "product_id": "13106528311",
+  "purpose": "verify_visible_price_label",
+  "cookie_domains": [
+    ".tmall.com",
+    ".taobao.com"
+  ],
+  "cookies_reimported": true,
+  "navigation_count": 1,
+  "status": "captured",
+  "price_region_box": {
+    "x": 864,
+    "y": 282,
+    "width": 153.484375,
+    "height": 26
+  },
+  "price_region_text": "平台加补后\n￥\n579\n起",
+  "price_label_image": [],
+  "screenshot": {
+    "path": "price-region.png",
+    "scope": "observed_price_component_only"
+  },
+  "ended_at": "2026-11-13T11:38:40.164+00:00"
+}

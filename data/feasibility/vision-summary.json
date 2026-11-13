@@ -1,0 +1,26 @@
+{
+  "scope": "historical_images_smoke_test_not_new_50_image_sample",
+  "images": 9,
+  "requests": 18,
+  "human_accuracy": null,
+  "total_standard_cost_cny": "0.2724960",
+  "models": {
+    "qwen3.8-flash": {
+      "requests": 9,
+      "schema_ok": 8,
+      "standard_cost_cny": "0.0166440",
+      "avg_seconds": 5.306,
+      "prompt_tokens": 9465,
+      "completion_tokens": 3360
+    },
+    "qwen3.8-max": {
+      "requests": 9,
+      "schema_ok": 9,
+      "standard_cost_cny": "0.255852",
+      "avg_seconds": 8.732,
+      "prompt_tokens": 9465,
+      "completion_tokens": 3952
+    }
+  },
+  "note": "标准单价估算，非账单扣费；格式通过不等于内容正确"
+}

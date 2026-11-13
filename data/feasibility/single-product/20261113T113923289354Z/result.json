@@ -1,0 +1,59 @@
+{
+  "run_id": "20261113T113923289354Z",
+  "started_at": "2026-11-13T11:39:23.290+00:00",
+  "watch_id": "w008",
+  "product_id": "13106528311",
+  "watchlist_row": 8,
+  "source_url": "https://detail.tmall.com/item.htm?abbucket=20&id=13106528311&mi_id=0000MdZtZCsbo3WtVQqTaa_X0RWlLEwnoVaXx0eGGiN5YIQ&rn=2f98ce46787dc14d89c5373495d3be40&spm=a1z10.3-b-s.w4011-15067747799.126.48ea21acoHH2mS",
+  "source_url_sha256": "113a5e4b3aa7687ad589c53df11396a55a917de6cd1e614d92a1a1c29e47bc53",
+  "scope": "single_product_login_and_visible_price",
+  "attempts": [
+    {
+      "started_at": "2026-11-13T11:39:25.650+00:00",
+      "login_state": "page_shows_logged_in",
+      "prices_yuan": {
+        "平台加补后": "579",
+        "优惠前": "639"
+      },
+      "verification": false,
+      "nickname_visible": true,
+      "api_events": [
+        {
+          "api": "mtop.alibaba.detail.getaddresslist",
+          "http_status": 200,
+          "result": "SUCCESS"
+        },
+        {
+          "api": "mtop.taobao.detail.getdesc",
+          "http_status": 200,
+          "result": "SUCCESS"
+        }
+      ],
+      "page_host": "detail.tmall.com",
+      "status": "success",
+      "visible_subsidy_price": {
+        "label": "平台加补后",
+        "amount_yuan": "579",
+        "qualifier": "起",
+        "sku_id": null,
+        "sku_mapping_verified": false
+      },
+      "screenshot": {
+        "path": "subsidy-price.png",
+        "scope": "price_text_only"
+      },
+      "ended_at": "2026-11-13T11:39:39.392+00:00",
+      "elapsed_seconds": 13.741,
+      "cookie_domains": [
+        ".tmall.com",
+        ".taobao.com"
+      ],
+      "navigation_error_type": null
+    }
+  ],
+  "vip_status": "unverified",
+  "status": "success",
+  "profile": "/dev/shm/tmall-single-probe-20261113T113923289354Z",
+  "browser_version": "158.0.8127.18",
+  "ended_at": "2026-11-13T11:39:39.676+00:00"
+}

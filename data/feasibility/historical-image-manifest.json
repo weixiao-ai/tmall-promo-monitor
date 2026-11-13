@@ -1,0 +1,113 @@
+{
+  "scope": "historical_images_smoke_test_not_new_50_image_sample",
+  "images": [
+    {
+      "sha256": "2d59a0a1a34b4caf4735f02fe89c49388d04f7068844c71ebe8477b58e04d7ef",
+      "relative_path": "images/2d/2d59a0a1a34b4caf4735f02fe89c49388d04f7068844c71ebe8477b58e04d7ef.webp",
+      "source_url": "https://gw.alicdn.com/bao/uploaded/i1/749391658/O1CN01ChXaI7pGnpF1chua_!!749391658.jpg_.webp",
+      "prior_observations": [
+        {
+          "role": "sku_display",
+          "sku_id": "5947899423610",
+          "observed_text": "大红瓶水150ml+大红瓶乳100ml+大红瓶精华30ml；买3享6件正装量"
+        }
+      ]
+    },
+    {
+      "sha256": "b8e1546faee0b12d378184839c0a45fddc8c400687eab08ce116699b114825f4",
+      "relative_path": "images/b8/b8e1546faee0b12d378184839c0a45fddc8c400687eab08ce116699b114825f4.webp",
+      "source_url": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01WNsLAVe6hNF1chua_!!749391658.jpg_.webp",
+      "prior_observations": [
+        {
+          "role": "sku_display",
+          "sku_id": "5965926491502",
+          "observed_text": "大红瓶水150ml+大红瓶乳100ml+大红瓶眼霜15g+大红瓶面霜50g；买4享近8件正装量"
+        }
+      ]
+    },
+    {
+      "sha256": "647485fa1d4a05ebbaea2f4c08b398245fa5c852e74009dd7c45324381990a85",
+      "relative_path": "images/64/647485fa1d4a05ebbaea2f4c08b398245fa5c852e74009dd7c45324381990a85.webp",
+      "source_url": "https://gw.alicdn.com/bao/uploaded/i4/749391658/O1CN01AmUQP5dZuAI1chua_!!749391658.jpg_.webp",
+      "prior_observations": [
+        {
+          "role": "sku_display",
+          "sku_id": "6119985088923",
+          "observed_text": "大红瓶水150ml+大红瓶乳100ml+大红瓶面霜50g+大红瓶精华30ml；买1套享超8件正装量"
+        }
+      ]
+    },
+    {
+      "sha256": "86870ee76c4471e5fc0d418002461f5325ce9cda608c11adfc8cf5554611d29a",
+      "relative_path": "images/86/86870ee76c4471e5fc0d418002461f5325ce9cda608c11adfc8cf5554611d29a.webp",
+      "source_url": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01wKrINBEJ8UE1chua_!!749391658.jpg_.webp",
+      "prior_observations": [
+        {
+          "role": "sku_display",
+          "sku_id": "5855455561209",
+          "observed_text": "大红瓶水150ml+大红瓶乳100ml+大红瓶面霜50g；买3享6件正装量"
+        }
+      ]
+    },
+    {
+      "sha256": "48b48c129ad98f1ddae165a19b7b5877bf60a3519bab3808d73e48cc4b3af0f3",
+      "relative_path": "images/48/48b48c129ad98f1ddae165a19b7b5877bf60a3519bab3808d73e48cc4b3af0f3.webp",
+      "source_url": "https://gw.alicdn.com/imgextra/O1CN01bmgh51ZRP3F1WPjS_!!749391658-0-yinheaigc.jpg_q50.jpg_.webp",
+      "prior_observations": [
+        {
+          "role": "gallery",
+          "sku_id": "5855455561209",
+          "observed_text": null
+        }
+      ]
+    },
+    {
+      "sha256": "7d47e6da373e26f9df6d11b08ea4109568498d09e26464e342745e77fab368be",
+      "relative_path": "images/7d/7d47e6da373e26f9df6d11b08ea4109568498d09e26464e342745e77fab368be.webp",
+      "source_url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01V41v8J9yXnK1WPjS_!!4611686018427383594-0-item_pic.jpg_q50.jpg_.webp",
+      "prior_observations": [
+        {
+          "role": "gallery",
+          "sku_id": "5855455561209",
+          "observed_text": null
+        }
+      ]
+    },
+    {
+      "sha256": "8deb99251df1c56878a109858871bce988bafdbaa75315ffc740c851deab93ce",
+      "relative_path": "images/8d/8deb99251df1c56878a109858871bce988bafdbaa75315ffc740c851deab93ce.webp",
+      "source_url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01R6mK5aqPXMJ1WPjS_!!749391658.png_q50.jpg_.webp",
+      "prior_observations": [
+        {
+          "role": "gallery",
+          "sku_id": "5855455561209",
+          "observed_text": null
+        }
+      ]
+    },
+    {
+      "sha256": "80a962b05052edb16694079e01fb356af8db6839932c487590d56c7609e081c0",
+      "relative_path": "images/80/80a962b05052edb16694079e01fb356af8db6839932c487590d56c7609e081c0.webp",
+      "source_url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN01NOgx3S6oX0C2BxNI_!!749391658.jpg_q50.jpg_.webp",
+      "prior_observations": [
+        {
+          "role": "gallery",
+          "sku_id": "5855455561209",
+          "observed_text": null
+        }
+      ]
+    },
+    {
+      "sha256": "dce3942c6a1064052eaa24eb63db42fb2de728ca49a0b01ee785e256c68dfc54",
+      "relative_path": "images/dc/dce3942c6a1064052eaa24eb63db42fb2de728ca49a0b01ee785e256c68dfc54.webp",
+      "source_url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN011aqvKwwQNkG1WPjS_!!749391658.png_q50.jpg_.webp",
+      "prior_observations": [
+        {
+          "role": "gallery",
+          "sku_id": "5855455561209",
+          "observed_text": null
+        }
+      ]
+    }
+  ]
+}

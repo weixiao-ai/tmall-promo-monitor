@@ -1,0 +1,99 @@
+{
+  "run_id": "20261113T113711771439Z",
+  "started_at": "2026-11-13T11:37:11.772+00:00",
+  "watch_id": "w008",
+  "product_id": "13106528311",
+  "watchlist_row": 8,
+  "source_url": "https://detail.tmall.com/item.htm?abbucket=20&id=13106528311&mi_id=0000MdZtZCsbo3WtVQqTaa_X0RWlLEwnoVaXx0eGGiN5YIQ&rn=2f98ce46787dc14d89c5373495d3be40&spm=a1z10.3-b-s.w4011-15067747799.126.48ea21acoHH2mS",
+  "source_url_sha256": "113a5e4b3aa7687ad589c53df11396a55a917de6cd1e614d92a1a1c29e47bc53",
+  "scope": "single_product_login_and_visible_price",
+  "attempts": [
+    {
+      "started_at": "2026-11-13T11:37:14.085+00:00",
+      "login_state": "page_shows_logged_in",
+      "prices_yuan": {
+        "优惠前": "639"
+      },
+      "verification": false,
+      "nickname_visible": true,
+      "api_events": [
+        {
+          "api": "mtop.alibaba.detail.getaddresslist",
+          "http_status": 200,
+          "result": "SUCCESS"
+        },
+        {
+          "api": "mtop.taobao.detail.getdesc",
+          "http_status": 200,
+          "result": "SUCCESS"
+        }
+      ],
+      "page_host": "detail.tmall.com",
+      "status": "price_not_visible",
+      "price_structure": [
+        {
+          "tag": "SPAN",
+          "cls": "symbol--ZqZXkLDL",
+          "text": "￥",
+          "parents": [
+            "highlightPrice--asfw5V1e",
+            "priceWrap--tE_ZpfEc",
+            "leftWrap--IJTfJ3mp"
+          ]
+        },
+        {
+          "tag": "SPAN",
+          "cls": "text--jyiUrkMu",
+          "text": "579",
+          "parents": [
+            "highlightPrice--asfw5V1e",
+            "priceWrap--tE_ZpfEc",
+            "leftWrap--IJTfJ3mp"
+          ]
+        },
+        {
+          "tag": "SPAN",
+          "cls": "title--xbzcSemP",
+          "text": "优惠前",
+          "parents": [
+            "subPrice--empS5uv8",
+            "summaryWrap--CttBB0oR",
+            "leftWrap--IJTfJ3mp"
+          ]
+        },
+        {
+          "tag": "SPAN",
+          "cls": "text--jyiUrkMu",
+          "text": "￥",
+          "parents": [
+            "subPrice--empS5uv8",
+            "summaryWrap--CttBB0oR",
+            "leftWrap--IJTfJ3mp"
+          ]
+        },
+        {
+          "tag": "SPAN",
+          "cls": "text--jyiUrkMu",
+          "text": "639",
+          "parents": [
+            "subPrice--empS5uv8",
+            "summaryWrap--CttBB0oR",
+            "leftWrap--IJTfJ3mp"
+          ]
+        }
+      ],
+      "ended_at": "2026-11-13T11:37:44.397+00:00",
+      "elapsed_seconds": 30.313,
+      "cookie_domains": [
+        ".tmall.com",
+        ".taobao.com"
+      ],
+      "navigation_error_type": null
+    }
+  ],
+  "vip_status": "unverified",
+  "status": "price_not_visible",
+  "profile": "/dev/shm/tmall-single-probe-20261113T113711771439Z",
+  "browser_version": "158.0.8127.18",
+  "ended_at": "2026-11-13T11:37:44.620+00:00"
+}

@@ -1,0 +1,313 @@
+{
+  "observations": [
+    {
+      "observation_id": "pilot-20261113-5947899423610",
+      "platform": "tmall",
+      "shop": {
+        "id": "68491548",
+        "name": "olay官方旗舰店"
+      },
+      "product": {
+        "id": "13106528311",
+        "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润"
+      },
+      "variant": {
+        "id": "5947899423610",
+        "name": "【三步紧致抗老】大红瓶水乳+精华"
+      },
+      "observed_at": "2026-11-13T08:32:54.099Z",
+      "source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5947899423610&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+      "entry_context": "user_provided_campaign_link",
+      "browser_context": "authorized_existing_browser_login; eligibility_not_verified",
+      "status": "ok",
+      "prices": {
+        "currency": "CNY",
+        "before_fen": 63900,
+        "displayed_fen": 56232,
+        "displayed_label": "补贴后",
+        "estimated_coupon_fen": 50232
+      },
+      "activity": {
+        "name": "双11巅峰价·百亿补贴",
+        "evidence": "价格区活动横幅，浏览器截图视觉核对"
+      },
+      "offers": [
+        {
+          "label": "巅峰加补",
+          "state": "applied",
+          "amount_fen": 7668,
+          "evidence": "巅峰加补76.68元",
+          "conditions_verified": false
+        },
+        {
+          "label": "消费券",
+          "state": "available",
+          "amount_fen": null,
+          "threshold_fen": null,
+          "evidence": "领消费券后约¥502.32",
+          "conditions_verified": false
+        }
+      ],
+      "images": [
+        {
+          "role": "sku_display",
+          "position": 1,
+          "url": "https://gw.alicdn.com/bao/uploaded/i1/749391658/O1CN01ChXaI7pGnpF1chua_!!749391658.jpg_.webp",
+          "observed_text": "大红瓶水150ml+大红瓶乳100ml+大红瓶精华30ml；买3享6件正装量",
+          "text_method": "visual"
+        }
+      ],
+      "raw_evidence": {
+        "method": "browser DOM and visual inspection",
+        "price_text": "补贴后 ￥562.32\n优惠前￥639\n已享受: 巅峰加补76.68元\n可再享: 领消费券后约¥502.32",
+        "countdown_text": "07:27:05",
+        "sales_text": "已售 5万+",
+        "ranking_text": "天猫榜单 热销榜·第2名",
+        "ranking_scope_verified": false
+      },
+      "notes": [
+        "图片文案为人工视觉读取，未运行OCR。",
+        "未核实最终结算价；不额外重复扣除页面已享优惠。",
+        "本次只保存URL，未校验图片内容哈希。"
+      ]
+    },
+    {
+      "observation_id": "pilot-20261113-5965926491502",
+      "platform": "tmall",
+      "shop": {
+        "id": "68491548",
+        "name": "olay官方旗舰店"
+      },
+      "product": {
+        "id": "13106528311",
+        "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润"
+      },
+      "variant": {
+        "id": "5965926491502",
+        "name": "【四步全套抗老】大红瓶水乳+面霜+眼霜"
+      },
+      "observed_at": "2026-11-13T08:33:32.059Z",
+      "source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5965926491502&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+      "entry_context": "user_provided_campaign_link",
+      "browser_context": "authorized_existing_browser_login; eligibility_not_verified",
+      "status": "ok",
+      "prices": {
+        "currency": "CNY",
+        "before_fen": 85100,
+        "displayed_fen": 74888,
+        "displayed_label": "补贴后",
+        "estimated_coupon_fen": null
+      },
+      "activity": {
+        "name": "双11巅峰价·百亿补贴",
+        "evidence": "价格区活动横幅，浏览器截图视觉核对"
+      },
+      "offers": [
+        {
+          "label": "巅峰加补",
+          "state": "applied",
+          "amount_fen": 10212,
+          "evidence": "巅峰加补102.12元",
+          "conditions_verified": false
+        },
+        {
+          "label": "满480减60",
+          "state": "applied",
+          "amount_fen": 6000,
+          "threshold_fen": 48000,
+          "evidence": "满480减60",
+          "conditions_verified": false
+        }
+      ],
+      "images": [
+        {
+          "role": "sku_display",
+          "position": 1,
+          "url": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01WNsLAVe6hNF1chua_!!749391658.jpg_.webp",
+          "observed_text": "大红瓶水150ml+大红瓶乳100ml+大红瓶眼霜15g+大红瓶面霜50g；买4享近8件正装量",
+          "text_method": "visual"
+        }
+      ],
+      "raw_evidence": {
+        "method": "browser DOM and visual inspection",
+        "price_text": "补贴后 ￥748.88\n优惠前￥851\n已享受: 巅峰加补102.12元\n满480减60",
+        "countdown_text": "07:26:27",
+        "sales_text": "已售 5万+",
+        "ranking_text": "天猫榜单 热销榜·第2名",
+        "ranking_scope_verified": false
+      },
+      "notes": [
+        "图片文案为人工视觉读取，未运行OCR。",
+        "未核实最终结算价；不额外重复扣除页面已享优惠。",
+        "本次只保存URL，未校验图片内容哈希。"
+      ]
+    },
+    {
+      "observation_id": "pilot-20261113-6119985088923",
+      "platform": "tmall",
+      "shop": {
+        "id": "68491548",
+        "name": "olay官方旗舰店"
+      },
+      "product": {
+        "id": "13106528311",
+        "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润"
+      },
+      "variant": {
+        "id": "6119985088923",
+        "name": "【四步高能抗老】大红瓶水乳+面霜+精华"
+      },
+      "observed_at": "2026-11-13T08:33:40.690Z",
+      "source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=6119985088923&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+      "entry_context": "user_provided_campaign_link",
+      "browser_context": "authorized_existing_browser_login; eligibility_not_verified",
+      "status": "ok",
+      "prices": {
+        "currency": "CNY",
+        "before_fen": 85100,
+        "displayed_fen": 74888,
+        "displayed_label": "补贴后",
+        "estimated_coupon_fen": null
+      },
+      "activity": {
+        "name": "双11巅峰价·百亿补贴",
+        "evidence": "价格区活动横幅，浏览器截图视觉核对"
+      },
+      "offers": [
+        {
+          "label": "巅峰加补",
+          "state": "applied",
+          "amount_fen": 10212,
+          "evidence": "巅峰加补102.12元",
+          "conditions_verified": false
+        },
+        {
+          "label": "满480减60",
+          "state": "applied",
+          "amount_fen": 6000,
+          "threshold_fen": 48000,
+          "evidence": "满480减60",
+          "conditions_verified": false
+        }
+      ],
+      "images": [
+        {
+          "role": "sku_display",
+          "position": 1,
+          "url": "https://gw.alicdn.com/bao/uploaded/i4/749391658/O1CN01AmUQP5dZuAI1chua_!!749391658.jpg_.webp",
+          "observed_text": "大红瓶水150ml+大红瓶乳100ml+大红瓶面霜50g+大红瓶精华30ml；买1套享超8件正装量",
+          "text_method": "visual"
+        }
+      ],
+      "raw_evidence": {
+        "method": "browser DOM and visual inspection",
+        "price_text": "补贴后 ￥748.88\n优惠前￥851\n已享受: 巅峰加补102.12元\n满480减60",
+        "countdown_text": "07:26:18",
+        "sales_text": "已售 5万+",
+        "ranking_text": "天猫榜单 热销榜·第2名",
+        "ranking_scope_verified": false
+      },
+      "notes": [
+        "图片文案为人工视觉读取，未运行OCR。",
+        "未核实最终结算价；不额外重复扣除页面已享优惠。",
+        "本次只保存URL，未校验图片内容哈希。"
+      ]
+    },
+    {
+      "observation_id": "pilot-20261113-5855455561209",
+      "platform": "tmall",
+      "shop": {
+        "id": "68491548",
+        "name": "olay官方旗舰店"
+      },
+      "product": {
+        "id": "13106528311",
+        "title": "【双11】OLAY玉兰油大红瓶水乳霜4步护肤品套装抗皱抗老保湿滋润"
+      },
+      "variant": {
+        "id": "5855455561209",
+        "name": "【三步滋润抗老】大红瓶水乳+面霜"
+      },
+      "observed_at": "2026-11-13T08:33:54.118Z",
+      "source_url": "https://detail.tmall.com/item.htm?ali_refid=a3_430582_1006%3A1103773051%3AH%3AZvvq2P6SoPlPnClWXiMsWA%3D%3D%3A6fb37339c8ebfec8db64a2290368190a&ali_trackid=282_6fb37339c8ebfec8db64a2290368190a&fpChannel=101&fpChannelSig=dcbd5a60c9aecfc4ddb396cc9771b5dcdd047bf5&id=13106528311&mi_id=0000TO7q_RUF2lx6EkUeEcauKfDQ93D92pz0-Nks-sdh1aM&mm_sceneid=1_0_28900050_0_0&skuId=5855455561209&spm=a21n57.1.hoverItem.1&u_channel=bybtqdyh&umpChannel=bybtqdyh&utparam=%7B%22aplus_abtest%22%3A%22fec2b24c3756268e1e11b747918d296a%22%7D&xxc=qzt_ad_qcpx",
+      "entry_context": "user_provided_campaign_link",
+      "browser_context": "authorized_existing_browser_login; eligibility_not_verified",
+      "status": "ok",
+      "prices": {
+        "currency": "CNY",
+        "before_fen": 64900,
+        "displayed_fen": 57112,
+        "displayed_label": "补贴后",
+        "estimated_coupon_fen": null
+      },
+      "activity": {
+        "name": "双11巅峰价·百亿补贴",
+        "evidence": "价格区活动横幅，浏览器截图视觉核对"
+      },
+      "offers": [
+        {
+          "label": "巅峰加补",
+          "state": "applied",
+          "amount_fen": 7788,
+          "evidence": "巅峰加补77.88元",
+          "conditions_verified": false
+        },
+        {
+          "label": "满480减60",
+          "state": "applied",
+          "amount_fen": 6000,
+          "threshold_fen": 48000,
+          "evidence": "满480减60",
+          "conditions_verified": false
+        }
+      ],
+      "images": [
+        {
+          "role": "sku_display",
+          "position": 1,
+          "url": "https://gw.alicdn.com/bao/uploaded/i3/749391658/O1CN01wKrINBEJ8UE1chua_!!749391658.jpg_.webp",
+          "observed_text": "大红瓶水150ml+大红瓶乳100ml+大红瓶面霜50g；买3享6件正装量",
+          "text_method": "visual"
+        },
+        {
+          "role": "gallery",
+          "position": 1,
+          "url": "https://gw.alicdn.com/imgextra/O1CN01bmgh51ZRP3F1WPjS_!!749391658-0-yinheaigc.jpg_q50.jpg_.webp"
+        },
+        {
+          "role": "gallery",
+          "position": 2,
+          "url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01V41v8J9yXnK1WPjS_!!4611686018427383594-0-item_pic.jpg_q50.jpg_.webp"
+        },
+        {
+          "role": "gallery",
+          "position": 3,
+          "url": "https://img.alicdn.com/imgextra/i1/749391658/O1CN01R6mK5aqPXMJ1WPjS_!!749391658.png_q50.jpg_.webp"
+        },
+        {
+          "role": "gallery",
+          "position": 4,
+          "url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN01NOgx3S6oX0C2BxNI_!!749391658.jpg_q50.jpg_.webp"
+        },
+        {
+          "role": "gallery",
+          "position": 5,
+          "url": "https://img.alicdn.com/imgextra/i3/749391658/O1CN011aqvKwwQNkG1WPjS_!!749391658.png_q50.jpg_.webp"
+        }
+      ],
+      "raw_evidence": {
+        "method": "browser DOM and visual inspection",
+        "price_text": "补贴后 ￥571.12\n优惠前￥649\n已享受: 巅峰加补77.88元\n满480减60",
+        "countdown_text": "07:26:05",
+        "sales_text": "已售 5万+",
+        "ranking_text": "天猫榜单 热销榜·第2名",
+        "ranking_scope_verified": false
+      },
+      "notes": [
+        "图片文案为人工视觉读取，未运行OCR。",
+        "未核实最终结算价；不额外重复扣除页面已享优惠。",
+        "本次只保存URL，未校验图片内容哈希。"
+      ]
+    }
+  ]
+}
