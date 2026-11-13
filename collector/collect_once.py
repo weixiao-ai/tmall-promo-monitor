@@ -163,101 +163,118 @@ def first_screen(page, nicks, dest):
         return {'error_type': type(exc).__name__}
 
 
-def collect(row, cookies, nicks, args, dest, run_id):
-    """Collect one watchlist row into dest/observation.json; returns the record."""
+def collect(row, cookies, nicks, args, dest, run_id, ctx=None):
+    """Collect one watchlist row into dest/observation.json; returns the record.
+
+    ctx为空时（服务器）每个商品新开一个浏览器并注入Cookie；
+    家用电脑传入整轮共用、已经登录的Chrome，每个商品开一个新标签页，不注入Cookie。
+    """
     from playwright.sync_api import sync_playwright
     dest.mkdir(parents=True)
     rec = {'run_id': run_id, 'watch_id': row['watch_id'], 'product_id': row['product_id'],
            'source_url_sha256': hashlib.sha256(row['source_url'].encode()).hexdigest(),
            'started_at': utc(), 'status': 'running', 'vip_status': 'unverified'}
-    profile = Path('/dev/shm') / ('tmall-collect-' + run_id + '-' + row['watch_id'])
-    profile.mkdir(mode=0o700)
     desc = {}
     t0 = time.monotonic()
-    with sync_playwright() as pw:
-        ctx = pw.chromium.launch_persistent_context(
-            str(profile), executable_path=args.executable, headless=True,
-            viewport={'width': 1440, 'height': 1000}, locale='zh-CN', timezone_id='Asia/Shanghai')
+
+    def visit(page):
+        def on_response(resp):
+            if '/h5/mtop.taobao.detail.getdesc/' in resp.url:
+                try:
+                    desc['text'] = resp.text()
+                except Exception as exc:
+                    desc['error'] = type(exc).__name__
+
+        page.on('response', on_response)
+        page.goto(row['source_url'], wait_until='domcontentloaded', timeout=30000)
+        res, gate = None, None
+        while time.monotonic() - t0 < 25:
+            page.wait_for_timeout(500)
+            # 先看是不是跳到了登录页：登录页上有「获取验证码」，先查验证会把它误判成滑块
+            if (urlsplit(page.url).hostname or '').startswith(('login.', 'passport.')):
+                gate = 'login_required'
+                break
+            if visible_text(page, VERIFY) is not None:
+                gate = 'verification_required'
+                break
+            res = page.evaluate(DATA_JS)
+            if res:
+                break
+        # 页头（昵称、登录提示）比商品数据加载得晚：最多再等8秒，看到昵称或登录提示再下结论
+        body, login = '', 'unknown'
+        deadline = time.monotonic() + 8
+        while not gate:
+            body = page.locator('body').inner_text(timeout=5000)
+            if any(n in body[:1600] for n in nicks):
+                login = 'page_shows_logged_in'
+                break
+            if visible_text(page, LOGIN) is not None:
+                login = 'not_logged_in'
+                break
+            if time.monotonic() > deadline:
+                break
+            page.wait_for_timeout(500)
+        rec['login_state'] = login
+        if login == 'not_logged_in' and not gate:
+            gate = 'login_required'  # 页面能打开但显示未登录：价格不是88VIP视角，不入库
+        if gate or not res:
+            rec['status'] = gate or 'data_not_found'
+        else:
+            rec['observed_at'] = utc()
+            rec['screenshot'] = first_screen(page, nicks, dest)
+            page.mouse.wheel(0, 5000)  # 详情图在往下滚动后才加载
+            deadline = time.monotonic() + 15
+            while 'text' not in desc and 'error' not in desc and time.monotonic() < deadline:
+                page.wait_for_timeout(500)
+            obs = parse(res, desc.get('text'), args.detail_limit)
+            extra = (obs['page_price'].get('extra_price') or {})
+            label = extra.get('label') or ''
+            # 价格标签各商品不同（平台加补后、店铺优惠后……），按数据里的标签去页面文字里找
+            m = re.search(re.escape(label) + r'\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)(?![\d.])', body) if label else None
+            dom_after = m.group(1) if m else None
+            obs['dom_visible_prices'] = dict(prices(body), **({label: dom_after} if dom_after else {}))
+            obs['parser_version'] = 3  # 3：优惠按分组标题识别、含优惠横幅，并以页面上已享受、可再享两行为准
+            obs['dom_check'] = {'label': extra.get('label'), 'data_text': extra.get('text'), 'dom_text': dom_after,
+                                'match': dom_after == extra.get('text') if dom_after else None}
+            obs['detail_source'] = 'getdesc' if 'text' in desc else desc.get('error', 'getdesc_not_seen')
+            # 页面价格下面的「已享受:」「可再享:」两行，按页面上看到的原样记录（当前默认选中的规格）。
+            # 这两行的内容不一定都在上面解析的数据组件里（淡斑小白瓶的满200减25、官方立减就不在），以页面为准。
+            obs['page_coupon_rows'] = page.evaluate(COUPON_ROWS_JS)
+            have = {pr['text']: pr for pr in obs['promos']}
+            for row_ in obs['page_coupon_rows']:
+                state = {'已享受': 'applied', '可再享': 'available'}.get(row_['label'], 'unknown')
+                for text in row_['items']:
+                    pr = have.get(text)
+                    if not pr:
+                        pr = {'source_type': 'PAGE_COUPON_ROW', 'group_title': row_['label'], 'text': text,
+                              'sku_scope': 'selected_sku', 'included_in_displayed_price': 'unknown',
+                              'account_specific': bool(re.search(r'新客|首单|新人', text))}
+                        obs['promos'].append(pr)
+                        have[text] = pr
+                    pr['state'] = state
+            rec['observation'] = obs
+            rec['status'] = 'collected'
+
+    if ctx is not None:
+        page = ctx.new_page()
         try:
-            page = ctx.pages[0] if ctx.pages else ctx.new_page()
-
-            def on_response(resp):
-                if '/h5/mtop.taobao.detail.getdesc/' in resp.url:
-                    try:
-                        desc['text'] = resp.text()
-                    except Exception as exc:
-                        desc['error'] = type(exc).__name__
-
-            page.on('response', on_response)
-            ctx.add_cookies(cookies + [dict(c, domain='.taobao.com') for c in cookies])
-            page.goto(row['source_url'], wait_until='domcontentloaded', timeout=30000)
-            res, gate = None, None
-            while time.monotonic() - t0 < 25:
-                page.wait_for_timeout(500)
-                if visible_text(page, VERIFY) is not None:
-                    gate = 'verification_required'
-                    break
-                if urlsplit(page.url).hostname.startswith(('login.', 'passport.')):
-                    gate = 'login_required'
-                    break
-                res = page.evaluate(DATA_JS)
-                if res:
-                    break
-            # 页头（昵称、登录提示）比商品数据加载得晚：最多再等8秒，看到昵称或登录提示再下结论
-            body, login = '', 'unknown'
-            deadline = time.monotonic() + 8
-            while not gate:
-                body = page.locator('body').inner_text(timeout=5000)
-                if any(n in body[:1600] for n in nicks):
-                    login = 'page_shows_logged_in'
-                    break
-                if visible_text(page, LOGIN) is not None:
-                    login = 'not_logged_in'
-                    break
-                if time.monotonic() > deadline:
-                    break
-                page.wait_for_timeout(500)
-            rec['login_state'] = login
-            if gate or not res:
-                rec['status'] = gate or 'data_not_found'
-            else:
-                rec['observed_at'] = utc()
-                rec['screenshot'] = first_screen(page, nicks, dest)
-                page.mouse.wheel(0, 5000)  # 详情图在往下滚动后才加载
-                deadline = time.monotonic() + 15
-                while 'text' not in desc and 'error' not in desc and time.monotonic() < deadline:
-                    page.wait_for_timeout(500)
-                obs = parse(res, desc.get('text'), args.detail_limit)
-                extra = (obs['page_price'].get('extra_price') or {})
-                label = extra.get('label') or ''
-                # 价格标签各商品不同（平台加补后、店铺优惠后……），按数据里的标签去页面文字里找
-                m = re.search(re.escape(label) + r'\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)(?![\d.])', body) if label else None
-                dom_after = m.group(1) if m else None
-                obs['dom_visible_prices'] = dict(prices(body), **({label: dom_after} if dom_after else {}))
-                obs['parser_version'] = 3  # 3：优惠按分组标题识别、含优惠横幅，并以页面上已享受、可再享两行为准
-                obs['dom_check'] = {'label': extra.get('label'), 'data_text': extra.get('text'), 'dom_text': dom_after,
-                                    'match': dom_after == extra.get('text') if dom_after else None}
-                obs['detail_source'] = 'getdesc' if 'text' in desc else desc.get('error', 'getdesc_not_seen')
-                # 页面价格下面的「已享受:」「可再享:」两行，按页面上看到的原样记录（当前默认选中的规格）。
-                # 这两行的内容不一定都在上面解析的数据组件里（淡斑小白瓶的满200减25、官方立减就不在），以页面为准。
-                obs['page_coupon_rows'] = page.evaluate(COUPON_ROWS_JS)
-                have = {pr['text']: pr for pr in obs['promos']}
-                for row_ in obs['page_coupon_rows']:
-                    state = {'已享受': 'applied', '可再享': 'available'}.get(row_['label'], 'unknown')
-                    for text in row_['items']:
-                        pr = have.get(text)
-                        if not pr:
-                            pr = {'source_type': 'PAGE_COUPON_ROW', 'group_title': row_['label'], 'text': text,
-                                  'sku_scope': 'selected_sku', 'included_in_displayed_price': 'unknown',
-                                  'account_specific': bool(re.search(r'新客|首单|新人', text))}
-                            obs['promos'].append(pr)
-                            have[text] = pr
-                        pr['state'] = state
-                rec['observation'] = obs
-                rec['status'] = 'collected'
+            visit(page)
         finally:
-            ctx.close()
-            shutil.rmtree(profile, ignore_errors=True)
+            page.close()
+    else:
+        profile = Path('/dev/shm') / ('tmall-collect-' + run_id + '-' + row['watch_id'])
+        profile.mkdir(mode=0o700)
+        with sync_playwright() as pw:
+            c = pw.chromium.launch_persistent_context(
+                str(profile), executable_path=args.executable, headless=True,
+                viewport={'width': 1440, 'height': 1000}, locale='zh-CN', timezone_id='Asia/Shanghai')
+            try:
+                page = c.pages[0] if c.pages else c.new_page()
+                c.add_cookies(cookies + [dict(x, domain='.taobao.com') for x in cookies])
+                visit(page)
+            finally:
+                c.close()
+                shutil.rmtree(profile, ignore_errors=True)
     rec['page_seconds'] = round(time.monotonic() - t0, 2)
     if rec['status'] == 'collected':
         t1 = time.monotonic()
@@ -292,21 +309,43 @@ def run(args):
     nicks = {unquote(c['value']) for c in cookies if c['name'] in ('dnk', 'tracknick', 'lid', '_nk_', 'lgc') and c.get('value')}
     batch = {'run_id': run_id, 'started_at': utc(), 'products': []}
     stopped = None
-    for i, row in enumerate(rows):
-        if stopped:
-            batch['products'].append({'watch_id': row['watch_id'], 'status': 'skipped_batch_stopped'})
-            continue
-        if i:
-            time.sleep(random.uniform(8, 15))  # 商品之间随机间隔，同一时间只开一个页面
-        try:
-            rec = collect(row, cookies, nicks, args, batch_dir / row['watch_id'], run_id)
-        except Exception as exc:
-            rec = {'watch_id': row['watch_id'], 'status': 'error', 'error_type': type(exc).__name__}
-        batch['products'].append({k: rec.get(k) for k in ('watch_id', 'product_id', 'status', 'login_state',
-                                                         'page_seconds', 'image_seconds', 'images_failed', 'error_type')})
-        print(json.dumps(batch['products'][-1], ensure_ascii=False), flush=True)
-        if rec['status'] in ('verification_required', 'login_required'):
-            stopped = rec['status']
+    shared = None
+    if args.shared_browser:
+        # 试验（2026-11-14）：整轮只开一个浏览器、只放一次Cookie，淘宝中途换发的Cookie由浏览器自己带着往下用
+        from playwright.sync_api import sync_playwright
+        pw = sync_playwright().start()
+        profile = Path('/dev/shm') / ('tmall-collect-' + run_id)
+        profile.mkdir(mode=0o700)
+        shared = pw.chromium.launch_persistent_context(
+            str(profile), executable_path=args.executable, headless=True,
+            viewport={'width': 1440, 'height': 1000}, locale='zh-CN', timezone_id='Asia/Shanghai')
+        shared.add_cookies(cookies + [dict(c, domain='.taobao.com') for c in cookies])
+    snap = lambda: {(c['name'], c['domain']): hashlib.sha256(c['value'].encode()).hexdigest() for c in shared.cookies()}
+    try:
+        for i, row in enumerate(rows):
+            if stopped:
+                batch['products'].append({'watch_id': row['watch_id'], 'status': 'skipped_batch_stopped'})
+                continue
+            if i:
+                time.sleep(random.uniform(8, 15))  # 商品之间随机间隔，同一时间只开一个页面
+            before = snap() if shared else None
+            try:
+                rec = collect(row, cookies, nicks, args, batch_dir / row['watch_id'], run_id, ctx=shared)
+            except Exception as exc:
+                rec = {'watch_id': row['watch_id'], 'status': 'error', 'error_type': type(exc).__name__}
+            batch['products'].append({k: rec.get(k) for k in ('watch_id', 'product_id', 'status', 'login_state',
+                                                             'page_seconds', 'image_seconds', 'images_failed', 'error_type')})
+            if shared:  # 只记被淘宝换掉的Cookie名字，不记内容
+                after = snap()
+                batch['products'][-1]['cookies_changed'] = sorted({f'{n}@{d}' for (n, d), v in after.items() if before.get((n, d)) != v})
+            print(json.dumps(batch['products'][-1], ensure_ascii=False), flush=True)
+            if rec['status'] in ('verification_required', 'login_required'):
+                stopped = rec['status']
+    finally:
+        if shared:
+            shared.close()
+            pw.stop()
+            shutil.rmtree(profile, ignore_errors=True)
     batch.update(ended_at=utc(), stopped=stopped)
     write_json(batch_dir / 'batch.json', batch)
     return 0 if all(p['status'] == 'complete' for p in batch['products']) else 2
@@ -319,6 +358,7 @@ if __name__ == '__main__':
     p.add_argument('--output', default='results/full')
     p.add_argument('--image-root', default='results')
     p.add_argument('--detail-limit', type=int, default=3)
+    p.add_argument('--shared-browser', action='store_true', help='整轮共用一个浏览器（试验）')
     p.add_argument('--cookie-file', default='/root/.config/tmall-feasibility/taobao-cookies.enc')
     p.add_argument('--executable', default='/opt/tmall-promo-monitor/feasibility/browsers/chromium-1254/chrome-linux64/chrome')
     raise SystemExit(run(p.parse_args()))

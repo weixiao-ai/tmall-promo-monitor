@@ -22,3 +22,8 @@ user-data/
 
 # 采集到的图片原文件留在服务器，仓库只放清单和哈希
 data/feasibility/**/images/
+home/dist/
+chrome-profile/
+logs/
+data/full/
+data/images/

@@ -173,6 +173,40 @@ td.r,th.r{text-align:right}
 .actions{display:flex;gap:10px;align-items:center;padding-top:12px;border-top:1px solid var(--line-2);flex-wrap:wrap}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 
+/* 首页：活动复盘 */
+.statusbar{display:flex;flex-wrap:wrap;gap:8px;margin:-8px 0 16px}
+a.pill{text-decoration:none} a.pill:hover{filter:brightness(.96)} a.pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.page-head .select{max-width:260px}
+.t-clip{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc .tag{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+.rc .cell-prod{min-width:250px} .rc .cell-prod .t{max-width:290px}
+.rc td{padding-top:8px;padding-bottom:8px}
+.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:1.5;color:var(--text-2);min-width:170px;max-width:240px}
+.note>div+div{margin-top:4px}
+.cal{width:auto}
+.cal th,.cal td{text-align:center;border-right:1px solid var(--line-2);padding:8px 6px}
+.cal .name{position:sticky;left:0;z-index:2;background:var(--panel);text-align:left;min-width:220px;max-width:240px;padding:8px 14px;box-shadow:1px 0 0 var(--line)}
+.cal thead .name{background:var(--panel-2);z-index:3}
+.cal .name .t{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.cal .band th{background:var(--panel);color:var(--text-2);font-weight:600;border-bottom:1px solid var(--line)}
+.cal td.cal-c{padding:0;min-width:76px}
+.cal td.down{background:var(--down-soft)} .cal td.up{background:var(--up-soft)}
+.cal-c button{display:block;width:100%;min-height:52px;padding:6px 4px;border:0;background:none;cursor:pointer;transition:box-shadow .15s var(--ease)}
+.cal-c button:hover{box-shadow:inset 0 0 0 2px var(--text)} .cal-c button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.cal td.down .num{color:var(--down);font-weight:600} .cal td.up .num{color:var(--up);font-weight:600}
+.mk{display:inline-block;font:normal 10px/14px var(--sans);padding:0 4px;margin:3px 1px 0;border-radius:3px;background:var(--panel);border:1px solid var(--line);color:var(--text-2)}
+.cal-legend{display:flex;flex-wrap:wrap;gap:4px 18px;padding:10px 18px;font-size:12px;color:var(--text-2);border-top:1px solid var(--line-2)}
+.ev{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line-2)}
+.ev:last-child{border-bottom:0}
+.ev-b>div{margin-top:4px;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.run{padding:12px 0;border-bottom:1px solid var(--line-2)} .run:first-child{padding-top:0} .run:last-child{border-bottom:0}
+.run-h{display:flex;gap:14px;align-items:baseline;margin-bottom:6px;flex-wrap:wrap}
+.run-shot{display:block;width:100%;max-width:560px;margin-top:8px;border:1px solid var(--line);border-radius:var(--r-md);cursor:zoom-in}
+.camp{border:1px solid var(--line);border-radius:var(--r-md);padding:14px;margin-bottom:12px}
+.camp-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px}
+.camp-row label{display:grid;gap:4px;font-size:12px;color:var(--text-2)}
+.camp-row.phase{padding-left:14px;border-left:2px solid var(--line)}
+
 /* 表单 */
 .form{display:grid;gap:18px;max-width:640px}
 .field label{display:block;font-weight:500;margin-bottom:6px}
@@ -269,13 +303,14 @@ const ICON = {
   list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M16 7l3 3M18 5l2 2"/>',
+  flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'};
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 function renderNav(route){
   const n = pendingReviews().length;
-  const items = [['工作台'],['dashboard','工作台','home'],['review','待审核','check',n],
+  const items = [['总览'],['dashboard','活动复盘','home'],['review','待审核','check',n],
     ['监测'],['products','商品','box'],['changes','变化记录','pulse'],['batches','采集记录','list'],
-    ['设置'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志','users']];
+    ['设置'],['settings/campaigns','活动与分组','flag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志','users']];
   document.getElementById('nav').innerHTML = items.map(it => it.length===1 ? `<h6>${it[0]}</h6>` :
     `<a href="#/${it[0]}" class="${route.startsWith(it[0]) ? 'on':''}" ${route.startsWith(it[0])?'aria-current="page"':''}>${ico(it[2])}${it[1]}${it[3]?`<span class="badge">${it[3]}</span>`:''}</a>`).join('');
   document.getElementById('acct-state').textContent = S.account.status;
@@ -292,30 +327,96 @@ function nextRun(){
 
 /* 页面 */
 const pages = {};
+/* 首页：按一场活动做复盘。汇总数据由后台collector/recap.py算好放在D.recaps里 */
+const bjToday = () => new Date(Date.now() + 8*3600e3).toISOString().slice(0,10);
+const md = d => d.slice(5);
+function dashPick(){
+  const cs = D.campaigns || [], t = bjToday(), pick = S.dash || {};
+  let c = pick.c;
+  if (c !== 'all' && !cs.some(x => x.id === c)) c = (cs.find(x => x.start <= t && t <= x.end) || cs[cs.length-1] || {id:'all'}).id;
+  const data = (D.recaps || {})[c] || {rows:[], days:[], events:[]};
+  const groups = [...new Set(data.rows.map(r => r.group))].sort();
+  let g = pick.g ?? '*'; if (g !== '*' && !groups.includes(g)) g = '*';
+  return {c, g, cs, data, groups, camp: cs.find(x => x.id === c) || null, rows: data.rows.filter(r => g === '*' || r.group === g)};
+}
+function statusBar(){
+  const ps = products(), b = D.batches[D.batches.length-1], n = pendingReviews().length;
+  const miss = ps.filter(p => p.status==='active' && !p.collected).length;
+  const st = !b ? ['idle','还没有采集过'] : b.status==='running' ? ['info',`正在采集，${fmtT(b.time)} 开始`]
+    : b.status==='done' ? ['ok',`最近一轮采集 ${fmtT(b.time)} 完成`] : ['bad',`最近一轮采集 ${fmtT(b.time)} 没采全：${esc(b.note||'')}`];
+  return `<div class="statusbar fade"><a class="pill ${st[0]}" href="#/batches">${st[1]}</a><span class="pill idle">监测中 ${ps.filter(p=>p.status==='active').length} 个商品</span>
+    ${miss ? `<a class="pill warn" href="#/products">${miss} 个商品还没采到数据</a>` : ''}${n ? `<a class="pill warn" href="#/review">${n} 张主图识别等你审核</a>` : ''}<span class="pill idle">下一轮 ${nextRun()}</span></div>`;
+}
 pages.dashboard = () => {
-  const ps = products(), collected = ps.filter(p => p.collected).length, n = pendingReviews().length;
-  const priceCh = D.changes.filter(c => c.diff != null);
-  const b = D.batches[D.batches.length-1] || {status:'—', time:new Date().toISOString(), method:'还没有采集'};
-  return head('工作台', '今天要看的变化和要处理的事') + `
-  <div class="grid g4 stagger">
-    ${kpi('监测中的商品', ps.filter(p=>p.status==='active').length, `已采到数据 ${collected} 个`)}
-    ${kpi('最近一天的价格变化', priceCh.length, `涉及 ${new Set(priceCh.map(c=>c.sku)).size} 个规格`, true)}
-    ${kpi('待审核的图片识别', n, '确认后才进入变化记录和Excel', n>0)}
-    ${kpi('最近一轮采集', b.status==='done'?'完成':b.status==='partial'?'部分完成':'—', fmtT(b.time)+' · '+b.method)}
-  </div>
-  <div class="grid g2" style="margin-top:16px">
-    <section class="card"><div class="card-h"><h2>最近的变化</h2><div class="sp"></div><a class="btn sm" href="#/changes">全部变化</a></div>
-      ${changeTable(D.changes.slice(0,6), true)}</section>
-    <section class="card"><div class="card-h"><h2>待处理</h2></div><div class="card-b" style="display:grid;gap:10px">
-      ${todo(n ? `${n} 张图片的识别结果等你确认` : '图片识别都审核完了', n ? 'warn':'ok', '#/review', n?'去审核':null)}
-      ${todo(`${ps.filter(p=>!p.collected).length} 个商品还没有采到数据`, 'idle', '#/products', '查看')}
-      ${todo(`淘宝账号${S.account.status}，${S.account.updated ? '已更新Cookie' : 'Cookie还没在后台验证过'}`, S.account.status==='正常'?'ok':'warn', '#/settings/account', '去处理')}
-      ${LIVE ? '' : '<div class="note">4个规格的补贴后价都少了<b>60元</b>，优惠前价没变，差额正好是满480减60。页面前一次显示的补贴后价没扣这笔满减，后一次扣了，需要人判断是商家调价，还是页面算法或账号领券状态变了。</div>'}
-    </div></section>
-  </div>`;
+  const {c, g, cs, data, groups, camp, rows} = dashPick();
+  const ids = new Set(rows.map(r => r.id)), evs = data.events.filter(e => ids.has(e.product));
+  const right = `<select class="select" id="dash-c" aria-label="选活动">${cs.map(x => `<option value="${esc(x.id)}" ${x.id===c?'selected':''}>${esc(x.name)}（${md(x.start)} 到 ${md(x.end)}）</option>`).join('')}<option value="all" ${c==='all'?'selected':''}>全部采集数据</option></select>
+    ${groups.some(Boolean) ? `<select class="select" id="dash-g" aria-label="选竞品组"><option value="*">全部竞品组</option>${groups.map(x => `<option value="${esc(x)}" ${x===g?'selected':''}>${esc(x || '未分组')}</option>`).join('')}</select>` : ''}
+    <button class="btn" data-act="recap-xlsx">导出复盘Excel</button>`;
+  const notes = [];
+  if (LIVE && !cs.length) notes.push('还没有建活动，现在显示的是全部采集数据。<a href="#/settings/campaigns">去建一个活动</a>，填上名称和起止日期，这里就会算出活动前价格、活动期最低价和降幅。');
+  if (LIVE && !groups.some(Boolean) && rows.length > 1) notes.push('商品还没有分竞品组，不同品类现在混在一张表里。<a href="#/settings/campaigns">去分组</a>后可以按组查看。');
+  if (camp && rows.length && rows.every(r => !r.baseline)) notes.push(`「${esc(camp.name)}」开始前没有采集过这些商品，所以算不出活动前价格和降幅。下一场活动要在开始前一两周就把商品加进来。`);
+  if (data.days.length && data.days.length < 3) notes.push(`这个范围内只采到 ${data.days.length} 天的数据，日历要多采几天才能看出各家的节奏。`);
+  return head('活动复盘', camp ? `${esc(camp.name)}：${camp.start} 到 ${camp.end}` : '全部采集数据', right) + statusBar() +
+    (notes.length ? `<div class="note fade" style="margin-bottom:16px">${notes.map(x => `<div>${x}</div>`).join('')}</div>` : '') + `
+  <section class="card fade"><div class="card-h"><h2>活动总览</h2><div class="sp"></div><span class="muted sm">价格是代表规格在页面上显示的价格，没算进「可再享」的优惠</span></div>${recapTable(rows, camp)}</section>
+  <section class="card fade" style="margin-top:16px"><div class="card-h"><h2>价格和玩法日历</h2><div class="sp"></div><span class="muted sm">元 · 北京时间 · 点格子看当天的首屏截图</span></div>${recapCalendar(data, rows, camp)}</section>
+  <section class="card fade" style="margin-top:16px"><div class="card-h"><h2>变动记录</h2><div class="sp"></div><a class="btn sm" href="#/changes">按规格看全部变化</a></div>${eventList(evs)}</section>`;
 };
+function recapTable(rows, camp){
+  if (!rows.length) return '<div class="empty">这个范围内没有采到数据</div>';
+  const tags = (list, cls, max) => list.slice(0,max).map(x => `<span class="tag ${cls}" title="${esc(x)}">${esc(x)}</span>`).join('') +
+    (list.length > max ? `<span class="tag" title="${esc(list.slice(max).join('；'))}">还有 ${list.length-max} 条</span>` : '');
+  return `<div class="tbl-wrap"><table class="rc"><thead><tr><th>商品</th>${camp?'<th class="r">活动前价格</th>':''}<th class="r">${camp?'活动期最低':'期间最低'}</th>${camp?'<th class="r">最大降幅</th>':''}<th class="r">最近一次</th><th>页面上的优惠</th><th>主图上写的机制</th><th>变动次数</th></tr></thead><tbody>${rows.map(r => {
+    const now = r.now || {}, low = r.low || {}, pct = now.price != null && now.before ? Math.round(now.price / now.before * 100) : null;
+    return `<tr class="click" data-go="#/products/${r.id}"><td><div class="cell-prod">${r.cover ? `<img class="thumb" src="${IMG[r.cover]}" alt="">` : '<div class="thumb ph">无图</div>'}
+      <div><div class="t">${esc(r.title)}</div><div class="muted sm">${esc(r.shop||'')}${r.group ? ' · ' + esc(r.group) : ''}</div>
+      <div class="sm t2 t-clip" style="max-width:360px">代表规格：${esc(r.rep.name)}${r.rep.auto ? '<span class="muted">（自动选的最低价）</span>' : ''}</div></div></div></td>
+      ${camp ? `<td class="r">${r.baseline ? `<div class="num">${yuan(r.baseline.price)}</div><div class="muted sm num">${fmtT(r.baseline.time)}</div>` : '<span class="muted sm">活动前没采到</span>'}</td>` : ''}
+      <td class="r"><div class="num"><b>${yuan(low.price)}</b></div><div class="muted sm num">${low.time ? fmtT(low.time) : ''}</div></td>
+      ${camp ? `<td class="r">${r.drop == null ? '<span class="muted">—</span>' : `<span class="delta ${r.drop>0?'down':r.drop<0?'up':''}">${r.drop>0?'降':r.drop<0?'涨':''}${yuan(Math.abs(r.drop))}</span><div class="muted sm num">${Math.abs(r.drop_pct)}%</div>`}</td>` : ''}
+      <td class="r"><div class="num">${yuan(now.price)}</div><div class="muted sm" style="white-space:nowrap">${esc(now.label||'')}${pct ? `，优惠前${yuan(now.before)}的${pct}%` : ''}</div></td>
+      <td style="min-width:230px;max-width:420px">${tags(r.used, 'applied', 4) || '<span class="muted sm">页面上没有优惠</span>'}</td>
+      <td>${r.image_mechs.length ? `<div class="clamp" title="${esc(r.image_mechs.join('\n'))}">${esc(r.image_mechs.join('；'))}</div>` : '<span class="muted sm">没有，或还没审核</span>'}</td>
+      <td class="sm t2" style="white-space:nowrap">玩法 ${r.promo_changes} 次<br>主图 ${r.cover_changes} 次</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+function recapCalendar(data, rows, camp){
+  const days = data.days, phases = (camp && camp.phases) || [];
+  if (!rows.length || !days.length) return '<div class="empty">这个范围内没有采到数据</div>';
+  let bands = '';
+  if (phases.length) { const segs = [];
+    days.forEach(d => { const n = (phases.find(p => p.start <= d && d <= p.end) || {}).name || '', l = segs[segs.length-1]; if (l && l.n === n) l.c++; else segs.push({n, c:1}); });
+    bands = `<tr class="band"><th class="name">阶段</th>${segs.map(x => `<th colspan="${x.c}">${esc(x.n)}</th>`).join('')}</tr>`; }
+  return `<div class="tbl-wrap"><table class="cal"><thead>${bands}<tr><th class="name">商品和代表规格</th>${days.map(d => `<th class="num">${md(d)}</th>`).join('')}</tr></thead><tbody>${rows.map(r =>
+    `<tr><td class="name"><a class="prod-link" href="#/products/${r.id}"><div class="t">${esc(r.title)}</div></a><div class="muted sm t-clip">${esc(r.rep.name)}</div></td>${days.map(d => { const x = r.days[d];
+      if (!x) return '<td class="cal-c"><span class="muted" title="这天没有采到">·</span></td>';
+      return `<td class="cal-c ${x.trend||''}"><button data-cell="${r.id}|${d}" aria-label="${md(d)} 的采集明细"><span class="num">${x.trend==='down'?'▼':x.trend==='up'?'▲':''}${yuan(x.price)}${x.varied?'<sup>↕</sup>':''}</span>${x.promo||x.cover?'<br>':''}${x.promo?'<i class="mk">玩法</i>':''}${x.cover?'<i class="mk">主图</i>':''}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="cal-legend"><span>格子里是当天几次采集中最低的页面价格</span><span><b class="num" style="color:var(--down)">▼</b> 比上一个有数据的日子便宜</span><span><b class="num" style="color:var(--up)">▲</b> 比上一个有数据的日子贵</span>
+    <span><b class="num">↕</b> 当天几次采集的价格不一样</span><span><i class="mk">玩法</i> 当天页面优惠有增减</span><span><i class="mk">主图</i> 当天换了主图</span></div>`;
+}
+function cellModal(pid, d){
+  const r = dashPick().rows.find(x => x.id === pid), x = r && r.days[d]; if (!x) return;
+  const m = modal(`${esc(r.title.slice(0,22))} · ${d}`, x.runs.map(u => `<div class="run"><div class="run-h"><b class="num">${fmtT(u.time)}</b>
+    <span>${u.price == null ? '<span class="muted">这次没采到代表规格的价格</span>' : `${esc(u.label||'')} <b class="num">${yuan(u.price)}</b>`}${u.before != null ? ` <span class="muted sm">优惠前 ${yuan(u.before)}</span>` : ''}</span></div>
+    <div>${u.offers.map(o => `<span class="tag ${o.state}">${STATE[o.state] ? STATE[o.state] + ' ' : ''}${esc(o.label)}</span>`).join('') || (u.pv != null && u.pv < 3 ? '<span class="muted sm">没采到优惠：这一轮还在用旧的优惠识别规则，会漏采，以截图为准</span>' : '<span class="muted sm">页面上没有优惠</span>')}</div>
+    ${u.pv != null && u.pv < 3 && u.offers.length ? '<div class="muted sm" style="margin-top:4px">这一轮还在用旧的优惠识别规则，可能有漏采</div>' : ''}
+    ${u.shot ? `<img class="run-shot" src="${u.shot}" data-zoom-url="${u.shot}" alt="首屏截图" loading="lazy">` : ''}</div>`).join(''));
+  m.querySelector('.modal').style.width = 'min(820px,calc(100vw - 32px))';
+}
+function eventList(evs){
+  if (!evs.length) return '<div class="empty">这个范围内，代表规格的价格、页面优惠和主图都没有变过</div>';
+  const th = sha => `<img class="thumb" style="width:36px;height:36px;cursor:zoom-in" src="${IMG[sha]}" data-zoom="${sha}" alt="主图">`;
+  return evs.slice(0,30).map(e => { const L = [], x = e.price;
+    if (x) L.push(`<span>${esc(x.label||'价格')}</span><span class="num">${yuan(x.before)} → ${yuan(x.after)}</span>${x.diff ? `<span class="delta ${x.diff<0?'down':'up'}">${x.diff>0?'+':''}${yuan(x.diff)}</span>` : ''}${x.before_label !== x.label ? `<span class="muted sm">价格标签从「${esc(x.before_label||'无')}」变成「${esc(x.label||'无')}」</span>` : ''}`);
+    if (e.added.length) L.push('<span>新增优惠</span>' + e.added.map(t => `<span class="tag applied">${esc(t)}</span>`).join(''));
+    if (e.removed.length) L.push('<span>不再显示</span>' + e.removed.map(t => `<span class="tag" style="text-decoration:line-through">${esc(t)}</span>`).join(''));
+    if (e.cover) L.push(`<span>主图换了</span>${th(e.cover.before)}<span>→</span>${th(e.cover.after)}`);
+    if (e.others) L.push(`<span class="t2">另有 ${e.others} 个规格改价</span>`);
+    return `<div class="ev"><div class="num t2 sm">${fmtT(e.time)}</div><div class="ev-b"><a class="prod-link" href="#/products/${e.product}"><b>${esc(e.title)}</b></a>${L.map(l => `<div>${l}</div>`).join('')}</div></div>`; }).join('') +
+    (evs.length > 30 ? `<div class="empty">只显示最近30条，共 ${evs.length} 条。完整记录在导出的复盘Excel里</div>` : '');
+}
 const kpi = (k,v,s,alert) => `<div class="card kpi ${alert?'alert':''}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
-const todo = (txt, cls, href, btn) => `<div style="display:flex;align-items:center;gap:10px"><span class="pill ${cls}">${txt}</span><div class="sp" style="flex:1"></div>${btn?`<a class="btn sm" href="${href}">${btn}</a>`:''}</div>`;
 const head = (t, p, right='') => `<div class="page-head fade"><div><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div><div class="sp"></div>${right}</div>`;
 
 function changeTable(rows, compact){
@@ -485,6 +586,37 @@ function reviewBody(r){
 
 /* 设置 */
 const ownerOnly = () => S.user !== 'owner' ? '<div class="note" style="margin-bottom:16px">你当前是成员身份，这一页只有所有者能改。</div>' : '';
+let CAMP_EDIT = null;  // 正在编辑、还没保存的活动列表
+const campDraft = () => CAMP_EDIT || (CAMP_EDIT = JSON.parse(JSON.stringify(D.campaigns || [])));
+function readCamps(){
+  const v = (el, n) => el.querySelector(`[name=${n}]`).value.trim();
+  CAMP_EDIT = [...document.querySelectorAll('.camp')].map(el => ({id: el.dataset.id, name: v(el,'name'), start: v(el,'start'), end: v(el,'end'),
+    phases: [...el.querySelectorAll('.phase')].map(ph => ({name: v(ph,'pname'), start: v(ph,'pstart'), end: v(ph,'pend')}))}));
+}
+pages['settings/campaigns'] = () => {
+  if (!LIVE) return head('活动与分组') + '<div class="card empty">演示版里不能建活动和分组，请在服务器上的网页里操作</div>';
+  const cs = campDraft(), groups = [...new Set(D.products.map(p => p.group).filter(Boolean))];
+  return head('活动与分组', '活动用来划定复盘的时间段，竞品组决定哪些商品放在一起比较') + `
+  <section class="card fade"><div class="card-h"><h2>活动</h2><div class="sp"></div><button class="btn sm" data-act="camp-add">＋ 新建活动</button></div><div class="card-b">
+    ${cs.length ? cs.map((c,i) => `<div class="camp" data-id="${esc(c.id||'')}">
+      <div class="camp-row"><label>活动名称<input class="input" name="name" maxlength="30" value="${esc(c.name)}" placeholder="例如 双12"></label>
+        <label>开始日期<input class="input num" type="date" name="start" value="${esc(c.start)}"></label><label>结束日期<input class="input num" type="date" name="end" value="${esc(c.end)}"></label>
+        <button class="btn sm danger" data-act="camp-del" data-i="${i}">删除活动</button></div>
+      ${c.phases.map((ph,j) => `<div class="camp-row phase"><label>阶段名称<input class="input" name="pname" maxlength="12" value="${esc(ph.name)}" placeholder="例如 预售"></label>
+        <label>开始日期<input class="input num" type="date" name="pstart" value="${esc(ph.start)}"></label><label>结束日期<input class="input num" type="date" name="pend" value="${esc(ph.end)}"></label>
+        <button class="btn sm" data-act="phase-del" data-i="${i}" data-j="${j}">删除阶段</button></div>`).join('')}
+      <button class="btn sm" data-act="phase-add" data-i="${i}">＋ 加一个阶段</button></div>`).join('')
+      : '<div class="empty">还没有活动。建一个活动后，首页会按它的起止日期算活动前价格、活动期最低价和降幅</div>'}
+    <div class="field"><div class="err" id="camp-err" hidden></div></div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn primary" data-act="camp-save">保存活动</button><span class="muted sm">阶段可以不填。填了以后，首页日历会在日期上方标出预售、开门红这些阶段。建活动不影响采集</span></div></div></section>
+  <section class="card fade" style="margin-top:16px"><div class="card-h"><h2>竞品组和代表规格</h2><div class="sp"></div><span class="muted sm">改完自动保存</span></div>
+    <div class="tbl-wrap"><table><thead><tr><th>商品</th><th>竞品组</th><th>代表规格（首页用它的价格代表这个商品）</th></tr></thead><tbody>${D.products.map(p => { const img = coverOf(p);
+      return `<tr><td><div class="cell-prod">${img ? `<img class="thumb" src="${IMG[img]}" alt="">` : '<div class="thumb ph">待采</div>'}<div><div class="t">${esc(p.title || '标题待首次采集')}</div><div class="muted sm">${esc(p.shop || '')}</div></div></div></td>
+        <td><input class="input" list="group-list" data-meta="group" maxlength="20" value="${esc(p.group)}" placeholder="例如 淡斑精华" aria-label="竞品组" style="width:160px"></td>
+        <td><select class="select" data-meta="main_sku" data-wid="${p.watch_id}" aria-label="代表规格" style="max-width:420px" ${p.collected?'':'disabled'}><option value="">自动：价格最低的规格</option>${p.skus.map(k =>
+          `<option value="${esc(k.id)}" ${(k.sku_ids||[k.id]).includes(p.main_sku)?'selected':''}>${esc(k.name)} · ${yuan(latest(k).displayed)}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>
+    <datalist id="group-list">${groups.map(x => `<option value="${esc(x)}">`).join('')}</datalist></section>`;
+};
 pages['settings/collect'] = () => head('采集设置', '对所有监测商品生效') + `<section class="card fade"><div class="card-b"><form class="form" id="f-collect">
   <div class="field"><label>采集时间点（北京时间，每天最多3次）</label><div class="slots">${[0,1,2].map(i=>`<input class="input num" type="time" name="slot" value="${S.settings.slots[i]||''}" aria-label="第${i+1}个时间点">`).join('')}</div>
     <div class="hint">大促常在晚上8点开卖、零点换价，建议卡在这两个时间之后</div><div class="err" id="slot-err" hidden></div></div>
@@ -536,7 +668,7 @@ function addModal(){
         api('products', {links: m.querySelector('#links').value}).then(async res => {
           m.querySelector('#parsed').innerHTML = res.results.map(r => `<div class="parse-row"><span class="pill ${r.ok?'ok':'bad'}">${esc(r.msg)}</span><span class="num t2">${esc(r.input)}</span></div>`).join('');
           const n = res.results.filter(r=>r.ok).length; btn.disabled = false; btn.textContent = '添加';
-          if (n) { await reload(); route(); toast(`已添加 ${n} 个商品，正在采第一次，采完会自动显示`); waitCollected(res.results.filter(r=>r.ok).map(r=>r.input)); }
+          if (n) { await reload(); route(); toast(`已添加 ${n} 个商品，下一轮定时采集（${nextRun()}）时会采`); }
         }).catch(() => { btn.disabled = false; btn.textContent = '添加'; toast('添加失败，服务器没有响应'); });
         return false; }
       const rows = parseLinks(m.querySelector('#links').value).filter(r=>r.ok);
@@ -545,18 +677,6 @@ function addModal(){
       save(); toast(`已添加 ${rows.length} 个商品，下一轮开始采集`); route(); });
   m.querySelector('#links').addEventListener('input', e => { const rows = parseLinks(e.target.value);
     m.querySelector('#parsed').innerHTML = rows.map(r => `<div class="parse-row"><span class="pill ${r.ok?'ok':'bad'}">${r.msg}</span><span class="num t2" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.id||r.raw)}</span></div>`).join(''); });
-}
-// 新加的商品：每10秒看一次，采到了就刷新页面并提示，最多等5分钟（前面有整轮采集时要排队）
-function waitCollected(ids){
-  let left = 30;
-  const tick = async () => {
-    try { await reload(); } catch { }
-    const pending = ids.filter(id => !D.products.find(p => p.id === id && p.collected));
-    route();
-    if (!pending.length) { toast(`新加的 ${ids.length} 个商品已经采到了`); return; }
-    if (--left > 0) setTimeout(tick, 10000); else toast('还没采到，可能在排队等整轮采集结束，稍后到采集记录里看');
-  };
-  setTimeout(tick, 10000);
 }
 let ZOOM = null;
 function zoomOpen(list, sha){
@@ -584,16 +704,17 @@ function route(){
   if (parts[0]==='products' && parts[1]) { html = pages.product(parts[1]); crumb = '<a href="#/products">商品</a> / <b>商品详情</b>'; }
   else if (parts[0]==='review') { html = pages.review(parts[1]); crumb = '<b>待审核</b>'; }
   else { const key = parts[0]==='settings' ? path : parts[0]; html = (pages[key]||pages.dashboard)(null, q);
-    crumb = `<b>${({dashboard:'工作台',products:'商品',changes:'变化记录',batches:'采集记录','settings/collect':'设置 / 采集设置','settings/account':'设置 / 淘宝账号','settings/members':'设置 / 成员与日志'})[key]||'工作台'}</b>`; }
+    crumb = `<b>${({dashboard:'活动复盘','settings/campaigns':'设置 / 活动与分组',products:'商品',changes:'变化记录',batches:'采集记录','settings/collect':'设置 / 采集设置','settings/account':'设置 / 淘宝账号','settings/members':'设置 / 成员与日志'})[key]||'活动复盘'}</b>`; }
   if (!S.friendOn && S.user==='member') { html = head('账号已停用', '') + '<div class="card empty">你的账号已被所有者停用，联系所有者恢复</div>'; }
   document.getElementById('page').innerHTML = html; document.getElementById('crumb').innerHTML = crumb; renderNav(path);
 }
-window.addEventListener('hashchange', async () => { EDIT = null; if (LIVE) { try { await reload(); } catch {} } route(); window.scrollTo(0,0); });
+window.addEventListener('hashchange', async () => { EDIT = null; CAMP_EDIT = null; if (LIVE) { try { await reload(); } catch {} } route(); window.scrollTo(0,0); });
 document.addEventListener('click', e => {
   const st = e.target.closest('[data-car-step]'); if (st) { const car = st.closest('.car'); carGo(car, +car.dataset.i + +st.dataset.carStep); return; }
   const gt = e.target.closest('[data-car-go]'); if (gt) { carGo(gt.closest('.car'), +gt.dataset.carGo); return; }
   const zu = e.target.closest('[data-zoom-url]'); if (zu) { const m = modal('查看大图', `<div style="text-align:center"><img class="zoom" src="${zu.dataset.zoomUrl}" alt="大图"></div>`); m.querySelector('.modal').style.width='auto'; return; }
   const z = e.target.closest('[data-zoom]'); if (z) { zoomOpen(z.dataset.zoomList ? z.dataset.zoomList.split(',') : [z.dataset.zoom], z.dataset.zoom); return; }
+  const cell = e.target.closest('[data-cell]'); if (cell) { const [pid, d] = cell.dataset.cell.split('|'); cellModal(pid, d); return; }
   const btn = e.target.closest('[data-act],[data-tab],[data-model]');
   if (btn?.dataset.tab) { TAB[btn.dataset.id] = btn.dataset.tab; route(); return; }
   if (btn?.dataset.model) { RV_MODEL = btn.dataset.model; route(); return; }
@@ -604,6 +725,16 @@ document.addEventListener('click', e => {
       api(`products/${p.watch_id}/toggle`, {}).then(async r => { await reload(); route(); toast(r.paused ? '已暂停，定时采集会跳过它' : '已恢复监测'); }).catch(() => toast('操作失败')); return; }
     if (a==='toggle') { S.paused[btn.dataset.id] = !S.paused[btn.dataset.id]; log(S.paused[btn.dataset.id]?'暂停监测':'恢复监测', `商品 ${btn.dataset.id}`); save(); route(); }
     if (a==='xlsx') exportXlsx();
+    if (a==='recap-xlsx') { if (!LIVE) { toast('演示版不能导出复盘Excel'); return; }
+      const k = dashPick(); location.href = 'api/recap.xlsx?c=' + encodeURIComponent(k.c) + (k.g === '*' ? '' : '&g=' + encodeURIComponent(k.g)); }
+    if (a==='camp-add') { readCamps(); CAMP_EDIT.push({id:'', name:'', start:'', end:'', phases:[]}); route(); }
+    if (a==='camp-del') { readCamps(); CAMP_EDIT.splice(+btn.dataset.i, 1); route(); toast('点保存活动后才会真的删除'); }
+    if (a==='phase-add') { readCamps(); CAMP_EDIT[+btn.dataset.i].phases.push({name:'', start:'', end:''}); route(); }
+    if (a==='phase-del') { readCamps(); CAMP_EDIT[+btn.dataset.i].phases.splice(+btn.dataset.j, 1); route(); }
+    if (a==='camp-save') { readCamps(); const err = document.getElementById('camp-err');
+      const bad = CAMP_EDIT.some(c => !c.name || !c.start || !c.end || c.start > c.end || c.phases.some(p => p.name && (!p.start || !p.end || p.start > p.end)));
+      if (bad) { err.hidden = false; err.textContent = '每个活动都要填名称和起止日期，开始日期不能晚于结束日期；填了名称的阶段也要填起止日期'; return; }
+      api('campaigns', {campaigns: CAMP_EDIT}).then(async () => { CAMP_EDIT = null; await reload(); route(); toast('活动已保存'); }).catch(() => toast('保存失败，请检查日期后重试')); }
     if ((a==='approve' || a==='reject' || a==='unreview') && LIVE) { const sha = btn.dataset.sha;
       const body = a==='unreview' ? {verdict:'undo'} : {verdict: a==='approve'?'ok':'reject', mechs: EDIT.mechs, by: USERS[S.user].name};
       api('reviews/' + sha, body).then(async () => { EDIT = null; await reload();
@@ -625,6 +756,10 @@ document.addEventListener('change', e => {
     location.hash = '#/products?' + new URLSearchParams(Object.fromEntries(Object.entries({kw,st}).filter(([,v])=>v))); }
   if (e.target.id==='ck' && e.target.tagName==='SELECT') location.hash = '#/changes' + (e.target.value ? '?k='+encodeURIComponent(e.target.value) : '');
   if (e.target.dataset.mtype) EDIT.mechs[+e.target.dataset.mtype].type = e.target.value;
+  if (e.target.id==='dash-c' || e.target.id==='dash-g') { S.dash = {c: document.getElementById('dash-c').value, g: document.getElementById('dash-g')?.value ?? '*'}; save(); route(); }
+  if (e.target.dataset.meta) { const row = e.target.closest('tr'), sel = row.querySelector('[data-meta=main_sku]');
+    api(`products/${sel.dataset.wid}/meta`, {group: row.querySelector('[data-meta=group]').value.trim(), main_sku: sel.value})
+      .then(async () => { await reload(); toast('已保存'); }).catch(() => toast('保存失败')); }
 });
 document.addEventListener('keydown', e => {
   if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -650,7 +785,7 @@ document.getElementById('reset').addEventListener('click', () => { S = initState
     document.querySelector('.demo-tag').textContent = '服务器实时数据';
     document.querySelector('.demo-tag').title = '商品、价格、图片来自服务器上的定时采集；审核、设置、成员页的操作暂时只存在你的浏览器里';
     try { await reload(); } catch { document.getElementById('page').innerHTML = '<div class="card empty">连不上服务器后台，请稍后刷新</div>'; return; }
-    setInterval(async () => { if (!document.hidden && !document.querySelector('.mask')) { try { await reload(); route(); } catch {} } }, 120000);
+    setInterval(async () => { if (!document.hidden && !document.querySelector('.mask') && !location.hash.startsWith('#/settings')) { try { await reload(); route(); } catch {} } }, 120000);
   }
   route();
 })();

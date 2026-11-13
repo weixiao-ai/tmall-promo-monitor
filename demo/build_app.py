@@ -15,6 +15,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_demo import ROUNDS, ROOT, build_excel, changes, load, short_name  # noqa: E402
 
+sys.path.insert(0, str(ROOT))
+from collector.recap import recap  # noqa: E402
+
 OUT = Path(__file__).resolve().parent
 VISION = ROOT / 'data/feasibility/historical-vision'
 ROLE = {'sku_display': '规格图', 'gallery': '轮播图', 'detail': '详情图'}
@@ -98,6 +101,7 @@ def main():
     xlsx = OUT / '竞品监测演示.xlsx'
     build_excel(snaps, chg, xlsx)
     data = {'products': products, 'changes': change_rows, 'batches': batches, 'reviews': reviews,
+            'campaigns': [], 'recaps': {'all': recap(products)},
             'images': images, 'xlsx': base64.b64encode(xlsx.read_bytes()).decode()}
     page = (OUT / 'app_template.html').read_text(encoding='utf-8')
     page = page.replace('/*__DATA__*/null', json.dumps(data, ensure_ascii=False))

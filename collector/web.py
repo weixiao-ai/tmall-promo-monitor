@@ -6,13 +6,13 @@
 - 原图 results/images/<哈希前2位>/<哈希>.<格式>
 - 监测清单 data/feasibility/watchlist.csv（这里追加，collect_once.py读）
 - 暂停名单 results/state/paused.json
+- 活动（名称、起止日期、阶段）results/state/campaigns.json；商品的竞品组和代表规格 results/state/meta.json
 """
 import argparse
 import csv
 import io
 import json
 import re
-import subprocess
 import threading
 import time
 from datetime import datetime, timezone
@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
+from collector.recap import recap
 from collector.run import read_watchlist
 
 WATCHLIST = Path('data/feasibility/watchlist.csv')
@@ -28,6 +29,8 @@ IMAGES = Path('results/images')
 PAUSED = Path('results/state/paused.json')
 REVIEWS = Path('results/state/reviews.json')
 VISION = Path('results/vision')
+CAMPAIGNS = Path('results/state/campaigns.json')
+META = Path('results/state/meta.json')
 MAX_PRODUCTS = 100
 LOCK = threading.Lock()
 _cache = {'at': 0, 'key': None, 'state': None}
@@ -38,6 +41,21 @@ def paused_ids():
         return set(json.loads(PAUSED.read_text()))
     except (OSError, ValueError):
         return set()
+
+
+def load_json(path, default):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def save_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data, ensure_ascii=False))
+    tmp.replace(path)
+    _cache['key'] = None
 
 
 def yuan(fen):
@@ -172,6 +190,7 @@ def changes_between(prev, cur, names):
 def build_state():
     rows = read_watchlist(WATCHLIST)
     paused = paused_ids()
+    meta = load_json(META, {})
     by_wid = {}
     for r in load_observations():
         by_wid.setdefault(r['watch_id'], []).append(r)
@@ -179,7 +198,9 @@ def build_state():
     for row in rows:
         hist = by_wid.get(row['watch_id'], [])
         base = {'id': row['product_id'], 'watch_id': row['watch_id'], 'url': row['source_url'],
-                'status': 'paused' if row['watch_id'] in paused else 'active'}
+                'status': 'paused' if row['watch_id'] in paused else 'active',
+                'group': (meta.get(row['watch_id']) or {}).get('group') or '',
+                'main_sku': (meta.get(row['watch_id']) or {}).get('main_sku') or ''}
         if not hist:
             products.append({**base, 'title': None, 'shop': None, 'collected': False, 'skus': [],
                              'galleries': [], 'extras': {}, 'last': None})
@@ -232,6 +253,9 @@ def build_state():
         products.append({**base, 'title': latest['item']['title'], 'shop': shop, 'collected': True, 'skus': skus,
                          'sku_total': sku_total,
                          'galleries': galleries, 'last': hist[-1]['observed_at'],
+                         'runs': [{'time': r['observed_at'], 'pv': parser_version(r['observation']),
+                                   'shot': (f"api/shot/{r['_batch']}/{row['watch_id']}"
+                                            if (r.get('screenshot') or {}).get('path') else None)} for r in hist],
                          'rank': latest.get('rank'), 'sales': latest['item'].get('sales_text'),
                          'extras': {'banner': images_of(latest, 'banner'), 'detail': images_of(latest, 'detail')},
                          'screenshot': (f"api/shot/{hist[-1]['_batch']}/{row['watch_id']}"
@@ -298,8 +322,12 @@ def build_state():
                             'product_id': p['id'], 'model': v['model'],
                             'max': {'output': v['output'], 'cost': v.get('standard_cost_cny') or 0,
                                     'seconds': v.get('elapsed_seconds')}})
+    reviewed, campaigns = load_reviews(), load_json(CAMPAIGNS, [])
+    recaps = {'all': recap(products, None, meta, reviewed)}
+    for c in campaigns:
+        recaps[c['id']] = recap(products, c, meta, reviewed)
     return {'live': True, 'generated_at': time.time(), 'products': products, 'changes': changes,
-            'batches': batches, 'reviews': reviews, 'reviewed': load_reviews()}
+            'batches': batches, 'reviews': reviews, 'reviewed': reviewed, 'campaigns': campaigns, 'recaps': recaps}
 
 
 def state():
@@ -350,7 +378,7 @@ def add_products(text):
             rows.append(row)
             have.add(pid)
             new_ids.append(row['watch_id'])
-            results.append({'input': pid, 'ok': True, 'msg': '已添加，正在采第一次', 'watch_id': row['watch_id']})
+            results.append({'input': pid, 'ok': True, 'msg': '已添加，下一轮定时采集时会采', 'watch_id': row['watch_id']})
         if new_ids:
             tmp = WATCHLIST.with_suffix('.tmp')
             with tmp.open('w', newline='') as f:
@@ -359,9 +387,7 @@ def add_products(text):
                 w.writerows(rows)
             read_watchlist(tmp)  # 写坏的清单会让整轮采集失败，先校验再替换
             tmp.replace(WATCHLIST)
-    if new_ids:
-        subprocess.Popen(['bash', 'collector/collect-one.sh', ','.join(new_ids)],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    # 采集改在家里电脑上跑（2026-11-14），服务器不再自己开淘宝；新加的商品在下一轮定时采集时采
     return results
 
 
@@ -392,6 +418,61 @@ def save_review(sha, body):
         tmp.replace(REVIEWS)
     _cache['key'] = None
     return data.get(sha)
+
+
+DATE_RE = re.compile(r'\d{4}-\d{2}-\d{2}')
+
+
+def span_of(x):
+    """校验一段起止日期，返回（开始，结束）。"""
+    a, b = str(x.get('start', '')), str(x.get('end', ''))
+    if not (DATE_RE.fullmatch(a) and DATE_RE.fullmatch(b)):
+        raise ValueError('bad_date')
+    datetime.strptime(a, '%Y-%m-%d'), datetime.strptime(b, '%Y-%m-%d')
+    if a > b:
+        raise ValueError('start_after_end')
+    return a, b
+
+
+def save_campaigns(body):
+    """整份替换活动列表。活动只用来划时间段，不影响采集。"""
+    items = body.get('campaigns')
+    if not isinstance(items, list) or len(items) > 20:
+        raise ValueError('bad_campaigns')
+    out, ids = [], set()
+    for i, c in enumerate(items):
+        name = str(c.get('name', '')).strip()[:30]
+        if not name:
+            raise ValueError('name_required')
+        start, end = span_of(c)
+        cid = str(c.get('id') or '')
+        if not re.fullmatch(r'c\d{1,16}', cid) or cid in ids:
+            cid = f'c{int(time.time() * 1000) + i}'
+        ids.add(cid)
+        phases = []
+        for ph in (c.get('phases') or [])[:8]:
+            pname = str(ph.get('name', '')).strip()[:12]
+            if pname:
+                a, b = span_of(ph)
+                phases.append({'name': pname, 'start': a, 'end': b})
+        out.append({'id': cid, 'name': name, 'start': start, 'end': end, 'phases': phases})
+    with LOCK:
+        save_json(CAMPAIGNS, out)
+    return out
+
+
+def save_meta(watch_id, body):
+    """商品的竞品组和代表规格。"""
+    if watch_id not in {r['watch_id'] for r in read_watchlist(WATCHLIST)}:
+        raise ValueError('unknown_product')
+    sku = str(body.get('main_sku') or '')
+    if sku and not re.fullmatch(r'\w{1,40}', sku):
+        raise ValueError('bad_sku')
+    with LOCK:
+        data = load_json(META, {})
+        data[watch_id] = {'group': str(body.get('group') or '').strip()[:20], 'main_sku': sku}
+        save_json(META, data)
+    return data[watch_id]
 
 
 def toggle(watch_id):
@@ -448,6 +529,78 @@ def export_xlsx():
     return out.getvalue()
 
 
+def export_recap(cid, group):
+    """复盘Excel：活动总览（带当时的主图）、按天价格、变动记录。和首页用同一份汇总。"""
+    from openpyxl import Workbook
+    from openpyxl.drawing.image import Image as XLImage
+    from openpyxl.styles import Alignment, Font
+    from PIL import Image
+    st = state()
+    data = st['recaps'].get(cid) or st['recaps']['all']
+    camp = next((c for c in st['campaigns'] if c['id'] == cid), None)
+    rows = [r for r in data['rows'] if group is None or r['group'] == group]
+    ids = {r['id'] for r in rows}
+    wb = Workbook()
+    ws = wb.active
+    ws.title = '活动总览'
+    ws.append([f"范围：{camp['name']}（{camp['start']}到{camp['end']}）" if camp else '范围：全部采集数据',
+               '价格是代表规格在页面上显示的价格，标签照抄页面；没算进「可再享」的优惠'])
+    ws.append(['主图', '竞品组', '店铺', '商品', '代表规格', '活动前价格', '活动期最低', '最低出现时间（北京）', '最大降幅（元）',
+               '降幅%', '最近一次价格标签', '最近一次价格', '优惠前', '用过的玩法（页面优惠）', '主图上写的机制（已审核）',
+               '玩法变动次数', '主图更换次数'])
+    for c in ws[2]:
+        c.font = Font(bold=True)
+    for col, w in zip('ABCDEFGHIJKLMNOPQ', [14, 12, 16, 36, 24, 11, 11, 18, 12, 8, 14, 11, 9, 44, 40, 11, 11]):
+        ws.column_dimensions[col].width = w
+    for n, r in enumerate(rows, 3):
+        base, low, now = r['baseline'] or {}, r['low'] or {}, r['now'] or {}
+        ws.append(['', r['group'], r['shop'], r['title'], r['rep']['name'] + ('（自动选的最低价规格）' if r['rep']['auto'] else ''),
+                   base.get('price'), low.get('price'), beijing(low['time']) if low else None, r['drop'], r['drop_pct'],
+                   now.get('label'), now.get('price'), now.get('before'), '；'.join(r['used']), '；'.join(r['image_mechs']),
+                   r['promo_changes'], r['cover_changes']])
+        for c in ws[n]:
+            c.alignment = Alignment(vertical='center', wrap_text=True)
+        f = image_file(r['cover']) if r['cover'] else None
+        if f:
+            im = Image.open(f).convert('RGB')
+            im.thumbnail((90, 90))
+            buf = io.BytesIO()
+            im.save(buf, 'PNG')
+            buf.seek(0)
+            ws.add_image(XLImage(buf), f'A{n}')
+            ws.row_dimensions[n].height = 72
+    ws2 = wb.create_sheet('按天价格')
+    ws2.append(['商品', '代表规格'] + data['days'])
+    for r in rows:
+        ws2.append([r['title'], r['rep']['name']] + [(r['days'].get(d) or {}).get('price') for d in data['days']])
+    ws2.column_dimensions['A'].width, ws2.column_dimensions['B'].width = 36, 24
+    ws3 = wb.create_sheet('变动记录')
+    ws3.append(['时间（北京）', '商品', '变动'])
+    for e in data['events']:
+        if e['product'] in ids:
+            ws3.append([beijing(e['time']), e['title'], '；'.join(event_lines(e))])
+    ws3.column_dimensions['A'].width, ws3.column_dimensions['B'].width, ws3.column_dimensions['C'].width = 18, 36, 80
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def event_lines(e):
+    out = []
+    if e['price']:
+        x = e['price']
+        out.append(f"{x['before_label'] or ''}{x['before']:g} 变成 {x['label'] or ''}{x['after']:g}（{x['diff']:+g}元）")
+    if e['added']:
+        out.append('新增优惠：' + '、'.join(e['added']))
+    if e['removed']:
+        out.append('不再显示：' + '、'.join(e['removed']))
+    if e['cover']:
+        out.append('主图换了')
+    if e['others']:
+        out.append(f"另有{e['others']}个规格改价")
+    return out
+
+
 def beijing(iso):
     from datetime import datetime, timedelta, timezone
     return datetime.fromisoformat(iso).astimezone(timezone(timedelta(hours=8))).strftime('%Y-%m-%d %H:%M')
@@ -494,6 +647,11 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/export.xlsx':
                 return self.send(200, export_xlsx(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                                  {'Content-Disposition': "attachment; filename*=UTF-8''%E7%AB%9E%E5%93%81%E7%9B%91%E6%B5%8B.xlsx"})
+            if path == '/api/recap.xlsx':
+                q = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+                return self.send(200, export_recap(q.get('c', ['all'])[0], q['g'][0] if 'g' in q else None),
+                                 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                 {'Content-Disposition': "attachment; filename*=UTF-8''%E6%B4%BB%E5%8A%A8%E5%A4%8D%E7%9B%98.xlsx"})
             self.send(404, {'error': 'not_found'})
         except Exception as exc:
             self.send(500, {'error': type(exc).__name__})
@@ -510,10 +668,17 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/api/reviews/([0-9a-f]{64})', path)
             if m:
                 return self.send(200, {'review': save_review(m.group(1), body)})
+            if path == '/api/campaigns':
+                return self.send(200, {'campaigns': save_campaigns(body)})
+            m = re.fullmatch(r'/api/products/(w\d{1,4})/meta', path)
+            if m:
+                return self.send(200, {'meta': save_meta(m.group(1), body)})
             m = re.fullmatch(r'/api/products/(w\d{1,4})/toggle', path)
             if m:
                 return self.send(200, {'paused': toggle(m.group(1))})
             self.send(404, {'error': 'not_found'})
+        except ValueError as exc:
+            self.send(400, {'error': str(exc)[:40]})
         except Exception as exc:
             self.send(500, {'error': type(exc).__name__})
 
