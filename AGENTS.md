@@ -12,7 +12,7 @@
 - 页面变化异步发生，切换SKU后核对所选SKU、价格、优惠和图片全部更新再入库。
 - 仅采图链接不能证明图片内容未变；未下载校验时不生成内容哈希或声称已检测图片变化。
 - 非平凡改动更新WORKLOG.md，运行与风险匹配的验证。
-- 分工（2026-11-13晚用户改定）：采集代码、服务器操作也由Claude直接做，不再派给Codex。工单在`docs/tickets/`，当前阶段和已定决策见`docs/data-model-draft-20261113.md`第0节和第7节。服务器为`root@8.159.157.142`，本机SSH密钥可直连，代码在`/opt/tmall-promo-monitor/feasibility`。
+- 分工（2026-11-13晚用户改定）：采集代码、服务器操作也由Claude直接做，不再派给Codex。例外（2026-11-14用户定）：采集登录稳定性交给Codex，见`docs/tickets/02-login-stability.md`。工单在`docs/tickets/`，当前阶段和已定决策见`docs/data-model-draft-20261113.md`第0节和第7节。服务器为`root@8.159.157.142`，本机SSH密钥可直连，代码在`/opt/tmall-promo-monitor/feasibility`。
 - 天猫商品页首屏数据在`window.__ICE_APP_CONTEXT__.loaderData.home.data.res`，结构同`pcdetail.data.adjust`的data，带全部规格价格；详情图来自`mtop.taobao.detail.getdesc`。其中`deliveryVO`、`getaddresslist`含收货地址，`plusViewVO.headAtmosphereBeltVO`是账号专属提示，都不保存。
 - 比较图片前后版本时，两边必须用同一种取图规则（都取原图）。下午旧样例存的是`_q50.jpg_.webp`压缩图，和现在的原图哈希不同，不能据此判定换图。
 - 采集时遇到滑块或其他验证页面，停止这一轮并记录，不绕过、不自动完成验证。不下单、不领券、不改账号设置。
@@ -27,4 +27,5 @@
 - 家里电脑：程序`collector/home.py`，安装包由`bash home/build_kit.sh`打成`home/dist/tmall-monitor.zip`，放在服务器`/usr/share/nginx/html/monitor/tmall-monitor.zip`供下载，安装步骤`docs/home-pc-setup.md`。用有界面的Chrome和安装目录里的专用资料夹，登录在`home.py login`打开的同一种Chrome里扫码完成（Mac上普通方式打开的Chrome用钥匙串加密Cookie，采集时读不出来）。不复制Cookie。
 - 上传通道：家里电脑的SSH密钥在服务器`authorized_keys`里用`restrict,command="collector/receive.sh"`限制，只能做watchlist、missing、upload三件事；`collector/receive.py`逐项校验tar包后整批放进`results/full`，再后台跑`collector/after-upload.sh`（发飞书、识别主图）。`collector/watchdog.sh`在每轮后40分钟检查有没有收到数据，家里电脑装好后再挂cron（1:10、12:40、21:10）。
 - 判断登录：先看是否跳到login.或passport.域名，再看验证页文字；登录页上有「获取验证码」，顺序反了会误判成滑块。页面能打开但显示未登录也按login_required停下，不入库。
+- 采集方式（2026-11-14晚用户定，取代家里电脑程序和Playwright）：Chrome扩展`extension/`，装在正常打开的Chrome里，用本人扫码的登录，按北京时间三个时段自己打开商品页、读数据、截首屏、签名上传到服务器`/monitor/api/ingest/`（`collector/ingest.py`）。安装和说明见`docs/extension-setup.md`。扩展本机配置`extension/config.local.js`含签名密钥，不进git、不发聊天。不加隐藏自动化标记、指纹伪装、代理，遇到登录页超过25秒或验证就停这一轮。用户以后希望部署到Windows电脑，并做本店铺、竞品店铺、商品的分层管理。
 

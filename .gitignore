@@ -30,3 +30,4 @@ data/images/
 data/runtime/
 data/home-state.json
 data/uploaded/
+extension/config.local.js

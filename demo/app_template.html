@@ -173,6 +173,15 @@ td.r,th.r{text-align:right}
 .actions{display:flex;gap:10px;align-items:center;padding-top:12px;border-top:1px solid var(--line-2);flex-wrap:wrap}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 
+/* 品牌层级演示 */
+.brand-pick{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2)}
+.brand-pick .select{height:32px;min-width:150px;font-weight:600;color:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.shop-card{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.shop-card .kpi .v{font-size:20px}
+.check-row{display:flex;align-items:center;gap:10px;min-height:40px}
+.check-row input{width:18px;height:18px;accent-color:var(--text)}
+
 /* 首页：活动复盘 */
 .statusbar{display:flex;flex-wrap:wrap;gap:8px;margin:-8px 0 16px}
 a.pill{text-decoration:none} a.pill:hover{filter:brightness(.96)} a.pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -231,11 +240,13 @@ textarea{width:100%;border:1px solid var(--line);border-radius:var(--r-md);paddi
 .parse-row .pill{flex:none;max-width:70%;white-space:normal}
 .parse-row>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-@media (max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}.rv-body{grid-template-columns:1fr}}
+@media (max-width:1100px){.shop-card{grid-template-columns:repeat(2,1fr)}.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}.rv-body{grid-template-columns:1fr}}
 @media (max-width:760px){
   .app{grid-template-columns:1fr}.side{position:static;height:auto}.nav{display:flex;flex-wrap:wrap;gap:4px}.nav h6{display:none}
   .side-foot{display:none}.page{padding:16px}.top{padding:0 16px}.review{grid-template-columns:1fr}.rv-list{max-height:220px;border-right:0}
-  .user span{display:none}.cmp{grid-template-columns:1fr}
+  .user span{display:none}.cmp{grid-template-columns:1fr}.brand-pick span{display:none}.brand-pick .select{min-width:110px}
+  .top{height:auto;flex-wrap:wrap;padding:8px 16px;gap:8px}.crumb{display:none}.demo-tag{white-space:nowrap}
+  .tbl-wrap>table{min-width:640px}.shop-card{grid-template-columns:1fr 1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -250,6 +261,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:var(--r-md);paddi
   <div class="main">
     <header class="top">
       <div class="crumb" id="crumb"></div><div class="sp"></div>
+      <label class="brand-pick" id="brand-pick" hidden><span>当前品牌</span><select class="select" id="brand-sel" aria-label="切换当前品牌"></select></label>
       <span class="demo-tag" title="数据来自真实采集，操作只保存在这台电脑的浏览器里">演示环境</span>
       <button class="btn sm" id="reset" title="清掉你在演示里做的操作">重置演示</button>
       <div class="user"><div class="avatar" id="av">我</div><span id="uname"></span></div>
@@ -263,7 +275,10 @@ const LIVE = !D;  // 没有内嵌数据时，从服务器后台读实时数据
 let IMG = LIVE ? new Proxy({}, {get: (_, k) => typeof k === 'string' ? 'api/img/' + k : undefined}) : D.images;
 const api = (path, body) => fetch('api/' + path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)} : {cache:'no-store'})
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-async function reload(){ D = await api('state'); }
+// 品牌层级演示：从brand-demo.html打开时启用。商品和采集数据用服务器真实数据，品牌、店铺、关注、监测这一层只存在本机浏览器
+const ORG = /brand-demo/.test(location.pathname);
+let RAW = null;
+async function reload(){ RAW = await api('state'); D = ORG ? orgView(RAW) : RAW; }
 // 一律按北京时间显示，不跟着看的人电脑所在时区变
 const fmtT = t => { const d = new Date(new Date(t).getTime() + 8*3600e3); const p = n => String(n).padStart(2,'0');
   return `${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
@@ -285,9 +300,65 @@ const USERS = {owner:{name:'有氧',role:'所有者',av:'氧'}, member:{name:'�
 const log = (action, target) => { S.logs.unshift({at:new Date().toISOString(), who:S.user, action, target}); save(); };
 const toast = msg => { const t = document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.append(t); setTimeout(()=>t.remove(), 2200); };
 
+/* ---------- 品牌层级（演示） ---------- */
+const OKEY = 'tpm-org-demo-v1';
+let O; try { O = JSON.parse(localStorage.getItem(OKEY) || 'null'); } catch { O = null; }
+const saveO = () => { try { localStorage.setItem(OKEY, JSON.stringify(O)); } catch {} };
+const nowIso = () => new Date().toISOString();
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function seedOrg(raw){
+  if (O && O.seeded) return;
+  const at = nowIso(), names = [...new Set(raw.products.map(p => p.shop).filter(Boolean))];
+  const shops = names.map((n, i) => ({id:'s' + (i + 1), name:n, url:'', type:/旗舰店/.test(n) ? '旗舰店' : '', status:'identified', source:'商品数据', at}));
+  shops.push({id:'sx1', name:'示例竞品A旗舰店（虚构）', url:'', type:'旗舰店', status:'pending', source:'店铺链接', at},
+             {id:'sx2', name:'示例竞品B专卖店（虚构）', url:'', type:'专卖店', status:'pending', source:'店铺链接', at});
+  O = {seeded:true, cur:'b1', shops,
+    brands:[{id:'b1', name:'示例品牌', desc:'现在监测中的商品，按新结构迁移过来的样子', status:'active', members:['owner','member'], at},
+            {id:'b2', name:'3M', desc:'示例：两家竞品店铺是虚构的，等你给真实店铺', status:'active', members:['owner'], at}],
+    follows:[...shops.filter(x => !x.id.startsWith('sx')).map(x => ({brand:'b1', shop:x.id, note:'', status:'following', at, by:'有氧'})),
+             {brand:'b2', shop:'sx1', note:'示例：同价位的主要竞品', status:'following', at, by:'有氧'},
+             {brand:'b2', shop:'sx2', note:'示例：大促常做买赠', status:'following', at, by:'有氧'}],
+    watches: raw.products.map(p => ({brand:'b1', product:p.id, status:p.status === 'paused' ? 'paused' : 'active', at, by:'有氧'})),
+    pending:[]};
+  saveO();
+}
+const visibleBrands = () => O.brands.filter(b => S.user === 'owner' || b.members.includes(S.user));
+function curBrand(){
+  const vis = visibleBrands();
+  if (O.cur === '*' && S.user === 'owner') return '*';
+  return vis.some(b => b.id === O.cur) ? O.cur : (vis[0] || {}).id || null;
+}
+const scopeBrands = () => { const c = curBrand(); return c === '*' ? visibleBrands().map(b => b.id) : c ? [c] : []; };
+const brandName = id => (O.brands.find(b => b.id === id) || {}).name || id;
+const shopById = id => O.shops.find(x => x.id === id);
+const shopIdByName = name => (O.shops.find(x => x.name === name) || {}).id;
+function orgView(raw){
+  seedOrg(raw);
+  const scope = new Set(scopeBrands()), active = new Set(O.brands.filter(b => b.status === 'active').map(b => b.id));
+  const w = new Map();
+  for (const x of O.watches) {
+    if (!scope.has(x.brand) || x.status === 'removed') continue;
+    const e = w.get(x.product) || {active:false, brands:[]};
+    e.active = e.active || (x.status === 'active' && active.has(x.brand)); e.brands.push(x.brand); w.set(x.product, e);
+  }
+  const ps = raw.products.filter(p => w.has(p.id)).map(p => ({...p, status: w.get(p.id).active ? 'active' : 'paused', brands: w.get(p.id).brands, shopId: shopIdByName(p.shop)}));
+  const pend = O.pending.filter(x => scope.has(x.brand) && x.status !== 'removed').map(x => ({id:x.pid, watch_id:null, url:x.url, title:null,
+    shop: x.shop ? shopById(x.shop).name : null, shopId:x.shop, collected:false, skus:[], galleries:[], extras:{}, last:null,
+    status: x.status === 'paused' ? 'paused' : 'active', brands:[x.brand], pending:true}));
+  const all = [...ps, ...pend], keep = new Set(all.map(p => p.id)), recaps = {};
+  for (const [k, v] of Object.entries(raw.recaps || {})) recaps[k] = {...v, rows: v.rows.filter(r => keep.has(r.id)), events: v.events.filter(e => keep.has(e.product))};
+  return {...raw, products: all, reviews: raw.reviews.filter(r => keep.has(r.product_id)), changes: raw.changes.filter(c => keep.has(c.product)), recaps};
+}
+function needBrand(){ if (curBrand() === '*') { toast('先在右上角选一个具体的品牌'); return false; } return true; }
+function followShop(brand, shop){
+  const f = O.follows.find(x => x.brand === brand && x.shop === shop);
+  if (f) { f.status = 'following'; return; }
+  O.follows.push({brand, shop, note:'', status:'following', at:nowIso(), by:USERS[S.user].name});
+}
+
 const products = () => LIVE ? D.products : [...D.products, ...S.extra].map(p => ({...p, status: S.paused[p.id] ? 'paused' : p.status}));
 // 审核结论：实时模式存服务器（两个人看到同一份），演示模式存浏览器
-const RV = () => LIVE ? (D.reviewed || {}) : S.reviews;
+const RV = () => LIVE && !ORG ? (D.reviewed || {}) : S.reviews;
 const pendingReviews = () => D.reviews.filter(r => !RV()[r.sha]);
 const latest = sku => sku.obs[sku.obs.length-1];
 // 商品封面：先用规格图，没有规格图（多层规格常见）就用第一张主图
@@ -304,11 +375,21 @@ const ICON = {
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M16 7l3 3M18 5l2 2"/>',
   flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  store:'<path d="M4 10v10h16V10"/><path d="M3 4h18l-1 6H4z"/><path d="M9 20v-6h6v6"/>',
+  tag:'<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>'};
 const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 function renderNav(route){
   const n = pendingReviews().length;
-  const items = [['总览'],['dashboard','活动复盘','home'],['review','待审核','check',n],
+  if (ORG) {
+    const sel = document.getElementById('brand-sel'), c = curBrand();
+    document.getElementById('brand-pick').hidden = false;
+    sel.innerHTML = (S.user === 'owner' ? `<option value="*" ${c==='*'?'selected':''}>全部品牌</option>` : '') +
+      visibleBrands().map(b => `<option value="${b.id}" ${b.id===c?'selected':''}>${esc(b.name)}${b.status==='active'?'':'（已停用）'}</option>`).join('');
+  }
+  const items = ORG ? [['总览'],['dashboard','活动复盘','home'],['review','待审核','check',n],
+    ['监测'],['shops','竞品店铺','store'],['products','商品','box'],['changes','变化记录','pulse'],['batches','采集记录','list'],
+    ['设置'],['settings/campaigns','活动期','flag'],['settings/brands','品牌管理','tag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志','users']] : [['总览'],['dashboard','活动复盘','home'],['review','待审核','check',n],
     ['监测'],['products','商品','box'],['changes','变化记录','pulse'],['batches','采集记录','list'],
     ['设置'],['settings/campaigns','活动与分组','flag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志','users']];
   document.getElementById('nav').innerHTML = items.map(it => it.length===1 ? `<h6>${it[0]}</h6>` :
@@ -335,9 +416,10 @@ function dashPick(){
   let c = pick.c;
   if (c !== 'all' && !cs.some(x => x.id === c)) c = (cs.find(x => x.start <= t && t <= x.end) || cs[cs.length-1] || {id:'all'}).id;
   const data = (D.recaps || {})[c] || {rows:[], days:[], events:[]};
-  const groups = [...new Set(data.rows.map(r => r.group))].sort();
+  const key = r => ORG ? (r.shop || '') : r.group;  // 品牌层级演示里按店铺分，代替竞品组
+  const groups = [...new Set(data.rows.map(key))].sort();
   let g = pick.g ?? '*'; if (g !== '*' && !groups.includes(g)) g = '*';
-  return {c, g, cs, data, groups, camp: cs.find(x => x.id === c) || null, rows: data.rows.filter(r => g === '*' || r.group === g)};
+  return {c, g, cs, data, groups, camp: cs.find(x => x.id === c) || null, rows: data.rows.filter(r => g === '*' || key(r) === g)};
 }
 function statusBar(){
   const ps = products(), b = D.batches[D.batches.length-1], n = pendingReviews().length;
@@ -351,11 +433,12 @@ pages.dashboard = () => {
   const {c, g, cs, data, groups, camp, rows} = dashPick();
   const ids = new Set(rows.map(r => r.id)), evs = data.events.filter(e => ids.has(e.product));
   const right = `<select class="select" id="dash-c" aria-label="选活动">${cs.map(x => `<option value="${esc(x.id)}" ${x.id===c?'selected':''}>${esc(x.name)}（${md(x.start)} 到 ${md(x.end)}）</option>`).join('')}<option value="all" ${c==='all'?'selected':''}>全部采集数据</option></select>
-    ${groups.some(Boolean) ? `<select class="select" id="dash-g" aria-label="选竞品组"><option value="*">全部竞品组</option>${groups.map(x => `<option value="${esc(x)}" ${x===g?'selected':''}>${esc(x || '未分组')}</option>`).join('')}</select>` : ''}
+    ${groups.some(Boolean) ? `<select class="select" id="dash-g" aria-label="${ORG?'选店铺':'选竞品组'}"><option value="*">${ORG?'全部店铺':'全部竞品组'}</option>${groups.map(x => `<option value="${esc(x)}" ${x===g?'selected':''}>${esc(x || (ORG?'店铺待识别':'未分组'))}</option>`).join('')}</select>` : ''}
     <button class="btn" data-act="recap-xlsx">导出复盘Excel</button>`;
   const notes = [];
   if (LIVE && !cs.length) notes.push('还没有建活动，现在显示的是全部采集数据。<a href="#/settings/campaigns">去建一个活动</a>，填上名称和起止日期，这里就会算出活动前价格、活动期最低价和降幅。');
-  if (LIVE && !groups.some(Boolean) && rows.length > 1) notes.push('商品还没有分竞品组，不同品类现在混在一张表里。<a href="#/settings/campaigns">去分组</a>后可以按组查看。');
+  if (ORG && !rows.length) notes.push(`「${esc(curBrand()==='*'?'全部品牌':brandName(curBrand()))}」下面还没有采到数据的商品。<a href="#/shops">去竞品店铺</a>添加店铺和商品。`);
+  if (LIVE && !ORG && !groups.some(Boolean) && rows.length > 1) notes.push('商品还没有分竞品组，不同品类现在混在一张表里。<a href="#/settings/campaigns">去分组</a>后可以按组查看。');
   if (camp && rows.length && rows.every(r => !r.baseline)) notes.push(`「${esc(camp.name)}」开始前没有采集过这些商品，所以算不出活动前价格和降幅。下一场活动要在开始前一两周就把商品加进来。`);
   if (data.days.length && data.days.length < 3) notes.push(`这个范围内只采到 ${data.days.length} 天的数据，日历要多采几天才能看出各家的节奏。`);
   return head('活动复盘', camp ? `${esc(camp.name)}：${camp.start} 到 ${camp.end}` : '全部采集数据', right) + statusBar() +
@@ -428,25 +511,29 @@ function changeTable(rows, compact){
       ${compact?'':`<td class="num t2">${fmtT(c.from)} → ${fmtT(c.to)}</td>`}</tr>`).join('')}</tbody></table></div>`;
 }
 
+function productTable(ps, empty){
+  return ps.length ? `<div class="tbl-wrap"><table><thead><tr><th>商品</th><th>店铺</th><th class="r">规格数</th><th class="r">最低补贴后价</th><th>最近采集</th><th>状态</th><th class="r">操作</th></tr></thead><tbody>${
+    ps.map(p => { const img = coverOf(p);
+      return `<tr class="click" data-go="#/products/${p.id}"><td><div class="cell-prod">${img?`<img class="thumb" src="${IMG[img]}" alt="">`:'<div class="thumb ph">待采</div>'}
+        <div><div class="t">${esc(p.title || '标题待首次采集')}</div><div class="muted sm num">ID ${p.id}${ORG && curBrand()==='*' && p.brands ? ' · ' + esc(p.brands.map(brandName).join('、')) : ''}</div></div></div></td>
+        <td style="white-space:nowrap">${ORG && p.shopId ? `<a class="prod-link" href="#/shops/${p.shopId}">${esc(p.shop)}</a>` : esc(p.shop || (ORG ? '待识别' : '—'))}</td><td class="r num">${p.sku_total || p.skus.length || '—'}</td><td class="r num">${yuan(minPrice(p))}</td>
+        <td class="num t2">${p.last ? fmtT(p.last) : '—'}</td>
+        <td>${p.status==='paused' ? '<span class="pill idle">已暂停</span>' : p.collected ? '<span class="pill ok">监测中</span>' : '<span class="pill warn">待首次采集</span>'}</td>
+        <td class="r" style="white-space:nowrap"><button class="btn sm" data-act="toggle" data-id="${p.id}">${p.status==='paused'?'恢复':'暂停'}</button>${ORG?`<button class="btn sm danger" data-act="unwatch" data-id="${p.id}" style="margin-left:6px">移除</button>`:''}</td></tr>`; }).join('')}</tbody></table></div>`
+    : `<div class="empty">${empty}</div>`;
+}
 pages.products = (_, q={}) => {
-  const ps = products().filter(p => (!q.kw || (p.title||'').includes(q.kw) || p.id.includes(q.kw)) && (!q.st || q.st===p.status))
+  const ps = products().filter(p => (!q.kw || (p.title||'').includes(q.kw) || p.id.includes(q.kw)) && (!q.st || q.st===p.status) && (!q.shop || p.shopId===q.shop))
     .sort((a,b) => b.collected - a.collected);
-  return head('商品', '监测入口清单：每个链接每天按采集时间点自动采集', `<button class="btn" data-act="import">批量导入</button><button class="btn primary" data-act="add">＋ 添加商品</button>`) + `
+  const shopOpts = ORG ? [...new Map(products().filter(p => p.shopId).map(p => [p.shopId, p.shop])).entries()] : [];
+  return head('商品', ORG ? '当前品牌在盯的商品；同一个商品被几个品牌同时盯着，也只采一次' : '监测入口清单：每个链接每天按采集时间点自动采集', `${ORG?'':'<button class="btn" data-act="import">批量导入</button>'}<button class="btn primary" data-act="add">＋ 添加商品</button>`) + `
   <section class="card fade"><div class="toolbar">
     <input class="input" id="kw" placeholder="搜商品名或商品ID" value="${esc(q.kw||'')}" style="width:240px" aria-label="搜索商品">
     <select class="select" id="st" aria-label="按状态筛选"><option value="">全部状态</option><option value="active" ${q.st==='active'?'selected':''}>监测中</option><option value="paused" ${q.st==='paused'?'selected':''}>已暂停</option></select>
+    ${ORG ? `<select class="select" id="shopf" aria-label="按店铺筛选"><option value="">全部店铺</option>${shopOpts.map(([id, n]) => `<option value="${id}" ${q.shop===id?'selected':''}>${esc(n)}</option>`).join('')}</select>` : ''}
     <div style="flex:1"></div><span class="muted sm">共 ${ps.length} 个</span></div>
-  ${ps.length ? `<div class="tbl-wrap"><table><thead><tr><th>商品</th><th>店铺</th><th class="r">规格数</th><th class="r">最低补贴后价</th><th>最近采集</th><th>状态</th><th class="r">操作</th></tr></thead><tbody>${
-    ps.map(p => { const img = coverOf(p);
-      return `<tr class="click" data-go="#/products/${p.id}"><td><div class="cell-prod">${img?`<img class="thumb" src="${IMG[img]}" alt="">`:'<div class="thumb ph">待采</div>'}
-        <div><div class="t">${esc(p.title || '标题待首次采集')}</div><div class="muted sm num">ID ${p.id}</div></div></div></td>
-        <td style="white-space:nowrap">${esc(p.shop || '—')}</td><td class="r num">${p.sku_total || p.skus.length || '—'}</td><td class="r num">${yuan(minPrice(p))}</td>
-        <td class="num t2">${p.last ? fmtT(p.last) : '—'}</td>
-        <td>${p.status==='paused' ? '<span class="pill idle">已暂停</span>' : p.collected ? '<span class="pill ok">监测中</span>' : '<span class="pill warn">待首次采集</span>'}</td>
-        <td class="r"><button class="btn sm" data-act="toggle" data-id="${p.id}">${p.status==='paused'?'恢复':'暂停'}</button></td></tr>`; }).join('')}</tbody></table></div>`
-    : '<div class="empty">没有匹配的商品，点右上角添加商品，粘贴商品链接就能开始监测</div>'}</section>`;
+  ${productTable(ps, '没有匹配的商品，点右上角添加商品，粘贴商品链接就能开始监测')}</section>`;
 };
-
 pages.product = id => {
   const p = products().find(x => x.id === id);
   if (!p) return head('商品不存在') + '<div class="card empty">这个商品不在监测清单里</div>';
@@ -457,7 +544,8 @@ pages.product = id => {
   const link = h => p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="prod-link" title="在天猫打开商品页">${h}</a>` : h;
   return `<div class="page-head fade"><div class="prod-head">${img ? link(`<img src="${IMG[img]}" alt="">`) : ''}
     <div><h1>${link(esc(p.title) + ' <span class="ext">↗</span>')}</h1><div class="meta"><span>${esc(p.shop)}</span><span class="num">商品ID ${p.id}</span><span>${p.sku_total || p.skus.length} 个规格${p.sku_total && p.sku_total !== p.skus.length ? `（合并成${p.skus.length}行）` : ''}</span><span>最近采集 ${fmtT(p.last)}</span>
-    <span class="pill ok">监测中</span></div></div></div><div class="sp"></div>${back}<button class="btn" data-act="xlsx">导出带图Excel</button></div>
+    ${ORG ? `<span>在盯的品牌：${esc(O.watches.filter(w => w.product === p.id && w.status !== 'removed').map(w => brandName(w.brand)).join('、'))}</span>` : ''}
+    <span class="pill ${p.status==='paused'?'idle':'ok'}">${p.status==='paused'?'已暂停':'监测中'}</span></div></div></div><div class="sp"></div>${back}<button class="btn" data-act="xlsx">导出带图Excel</button></div>
   <div class="tabs" role="tablist">${[['price','价格'],['promo','优惠'],['images','图片'],['shot','首屏截图'],['raw','采集明细']].map(([k,t]) =>
     `<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" data-tab="${k}" data-id="${id}">${t}</button>`).join('')}</div>
   <div class="fade">${PTAB[tab](p)}</div>`;
@@ -547,6 +635,83 @@ pages.batches = () => head('采集记录', '每一轮采集的结果；没采全
       <td>${b.status==='done'?'<span class="pill ok">完成</span>':b.status==='running'?'<span class="pill info">采集中</span>':'<span class="pill warn">部分完成</span>'}</td><td class="t2 sm">${esc(b.note)}</td></tr>`).join('')}</tbody></table></div></section>
   <div class="note" style="margin-top:12px">${LIVE ? '服务器每天北京时间0:30、12:00、20:30各整轮采集一次；网页上新加的商品会马上单独采一次，也记在这张表里。页面每次切换都会重新读取最新数据。' : '这3轮是人工在浏览器里采的样例。服务器上的自动采集还没跑起来，跑起来以后每天按采集设置里的时间点各出一轮。'}</div>`;
 
+/* 品牌层级演示：竞品店铺、店铺详情、品牌管理 */
+pages.shops = () => {
+  const c = curBrand(), scope = scopeBrands();
+  if (!c) return head('竞品店铺') + '<div class="card empty">你还没有负责的品牌，请所有者在品牌管理里把你加为负责人</div>';
+  const rows = O.follows.filter(f => scope.includes(f.brand) && f.status === 'following');
+  const ps = products();
+  return head('竞品店铺', c === '*' ? '所有品牌关注的店铺' : `「${esc(brandName(c))}」关注的竞品店铺`, `<button class="btn primary" data-act="shop-add">＋ 添加店铺</button>`) + `
+  <section class="card fade">${rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>店铺</th>${c==='*'?'<th>品牌</th>':''}<th>类型</th><th class="r">监测商品</th><th>最近采集</th><th>备注</th><th class="r">操作</th></tr></thead><tbody>${
+    rows.map(f => { const sh = shopById(f.shop), mine = ps.filter(p => p.shopId === sh.id && (c === '*' || (p.brands||[]).includes(f.brand)));
+      const last = mine.map(p => p.last).filter(Boolean).sort().pop();
+      return `<tr class="click" data-go="#/shops/${sh.id}"><td><div class="t" style="font-weight:500">${esc(sh.name)}</div>${sh.status==='pending'?'<span class="pill warn">待识别</span>':'<span class="sm muted">已识别 · 来自'+esc(sh.source)+'</span>'}</td>
+        ${c==='*'?`<td>${esc(brandName(f.brand))}</td>`:''}<td>${esc(sh.type||'—')}</td><td class="r num">${mine.length}</td><td class="num t2">${last?fmtT(last):'—'}</td>
+        <td class="sm t2" style="max-width:260px">${esc(f.note||'')}</td>
+        <td class="r"><button class="btn sm danger" data-act="unfollow" data-brand="${f.brand}" data-shop="${sh.id}">取消关注</button></td></tr>`; }).join('')}</tbody></table></div>`
+    : `<div class="empty">「${esc(brandName(c))}」还没有关注的竞品店铺。点右上角添加店铺，粘贴店铺首页链接就行；也可以直接到商品页粘贴商品链接，系统会自动认出店铺。</div>`}</section>
+  <div class="note" style="margin-top:12px">店铺只存一份，可以被多个品牌关注，备注各写各的。粘贴店铺链接添加的店铺先显示待识别，等它的第一个商品采到后，用商品数据里的店铺编号自动对上。</div>`;
+};
+pages.shop = id => {
+  const sh = shopById(id), c = curBrand();
+  if (!sh) return head('店铺不存在') + '<div class="card empty">这家店铺不在关注列表里</div>';
+  const fol = O.follows.filter(f => f.shop === id && f.status === 'following');
+  const mine = c === '*' ? fol : fol.filter(f => f.brand === c);
+  const ps = products().filter(p => p.shopId === id), tab = TAB['shop:' + id] || 'items';
+  const last = ps.map(p => p.last).filter(Boolean).sort().pop();
+  const back = '<a class="btn sm" href="#/shops">返回店铺列表</a>';
+  return head(esc(sh.name), sh.status === 'pending' ? '待识别：采到这家店的第一个商品后，自动对上店铺编号' : `已识别 · 来自${esc(sh.source)}`, back + `<button class="btn primary" data-act="add" data-shop="${id}">＋ 在这家店添加商品</button>`) + `
+  <div class="shop-card fade">${kpi('监测商品', ps.length, c==='*'?'全部品牌':'当前品牌')}${kpi('最近采集', last ? fmtT(last) : '—', '北京时间')}${kpi('关注它的品牌', fol.length, fol.map(f => brandName(f.brand)).join('、') || '—')}${kpi('店铺类型', esc(sh.type || '—'), sh.url ? `<a href="${esc(sh.url)}" target="_blank" rel="noopener noreferrer">打开天猫店铺 ↗</a>` : '没有店铺链接')}</div>
+  ${mine.length && c !== '*' ? `<section class="card fade" style="margin-bottom:16px"><div class="card-b"><div class="field"><label for="shop-note">「${esc(brandName(c))}」的备注：为什么把它当竞品</label>
+    <textarea id="shop-note" rows="2" maxlength="200">${esc(mine[0].note || '')}</textarea></div><div style="margin-top:10px"><button class="btn sm" data-act="note-save" data-shop="${id}">保存备注</button></div></div></section>` : ''}
+  <div class="tabs" role="tablist">${[['items','监测商品'],['hot','热销商品']].map(([k, t]) => `<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" data-tab="${k}" data-id="shop:${id}">${t}</button>`).join('')}</div>
+  <section class="card fade">${tab === 'items' ? productTable(ps, '这家店还没有要盯的商品。点右上角「在这家店添加商品」，粘贴商品链接。')
+    : '<div class="empty">以后支持：打开这家店的店铺页，读出热销商品列表，你勾选要盯的商品。<br>这需要多打开店铺页，要先解决稳定采集，再做这一块。</div>'}</section>`;
+};
+pages['settings/brands'] = () => {
+  if (S.user !== 'owner') return head('品牌管理', '') + `<div class="note" style="margin-bottom:16px">只有所有者能新建品牌、分配负责人。你负责的品牌：${esc(visibleBrands().map(b => b.name).join('、') || '还没有')}</div>`;
+  return head('品牌管理', '新建品牌、停用品牌、分配负责人。成员只看得到自己负责的品牌', '<button class="btn primary" data-act="brand-add">＋ 新建品牌</button>') + `
+  <section class="card fade"><div class="tbl-wrap"><table><thead><tr><th>品牌</th><th>负责人</th><th class="r">关注店铺</th><th class="r">监测商品</th><th>状态</th><th class="r">操作</th></tr></thead><tbody>${
+    O.brands.map(b => `<tr><td><div style="font-weight:500">${esc(b.name)}</div><div class="sm muted">${esc(b.desc || '')}</div></td>
+      <td><div class="chips">${b.members.map(m => `<span class="tag">${esc(USERS[m].name)}</span>`).join('')}</div></td>
+      <td class="r num">${O.follows.filter(f => f.brand === b.id && f.status === 'following').length}</td>
+      <td class="r num">${O.watches.filter(w => w.brand === b.id && w.status !== 'removed').length + O.pending.filter(x => x.brand === b.id && x.status !== 'removed').length}</td>
+      <td>${b.status === 'active' ? '<span class="pill ok">启用</span>' : '<span class="pill idle">已停用</span>'}</td>
+      <td class="r" style="white-space:nowrap"><button class="btn sm" data-act="brand-members" data-id="${b.id}">负责人</button>
+        <button class="btn sm ${b.status==='active'?'danger':''}" data-act="brand-toggle" data-id="${b.id}">${b.status==='active'?'停用':'启用'}</button></td></tr>`).join('')}</tbody></table></div></section>
+  <div class="note" style="margin-top:12px">停用品牌后，它的商品不再因为它被采集；别的品牌也在盯的商品照常采。历史数据都保留。</div>`;
+};
+function shopAddModal(){
+  if (!needBrand()) return;
+  modal('添加竞品店铺', `<div class="field"><label for="sh-name">店铺名称</label><input class="input" id="sh-name" style="width:100%" maxlength="40" placeholder="例如 某某官方旗舰店"></div>
+    <div class="field" style="margin-top:12px"><label for="sh-url">店铺首页链接（可以不填）</label><input class="input" id="sh-url" style="width:100%" placeholder="https://xxx.tmall.com"><div class="hint">店铺编号要等这家店的第一个商品采到后才能对上，之前显示待识别</div></div>
+    <div class="field" style="margin-top:12px"><label for="sh-note">备注（为什么把它当竞品）</label><input class="input" id="sh-note" style="width:100%" maxlength="200"></div><div class="err" id="sh-err" hidden></div>`, '添加', m => {
+    const name = m.querySelector('#sh-name').value.trim(), url = m.querySelector('#sh-url').value.trim(), note = m.querySelector('#sh-note').value.trim(), err = m.querySelector('#sh-err');
+    if (!name) { err.hidden = false; err.textContent = '请填店铺名称'; return false; }
+    if (url) { let u; try { u = new URL(url); } catch { err.hidden = false; err.textContent = '链接格式不对'; return false; }
+      if (!/\.tmall\.com$/.test(u.hostname)) { err.hidden = false; err.textContent = '只支持天猫店铺链接（xxx.tmall.com）'; return false; } }
+    let sh = O.shops.find(x => x.name === name);
+    if (!sh) { sh = {id:uid('s'), name, url, type:/旗舰店/.test(name)?'旗舰店':/专卖店/.test(name)?'专卖店':'', status:'pending', source:'店铺链接', at:nowIso()}; O.shops.push(sh); }
+    followShop(curBrand(), sh.id); const f = O.follows.find(x => x.brand === curBrand() && x.shop === sh.id); if (note) f.note = note;
+    saveO(); log('关注店铺', `${brandName(curBrand())} · ${name}`); toast('已添加，下一步在店铺里添加要盯的商品'); location.hash = '#/shops/' + sh.id; route(); });
+}
+function brandAddModal(){
+  modal('新建品牌', `<div class="field"><label for="br-name">品牌名称</label><input class="input" id="br-name" style="width:100%" maxlength="30" placeholder="例如 3M"></div>
+    <div class="field" style="margin-top:12px"><label for="br-desc">说明（可以不填）</label><input class="input" id="br-desc" style="width:100%" maxlength="60"></div><div class="err" id="br-err" hidden></div>`, '新建', m => {
+    const name = m.querySelector('#br-name').value.trim(), err = m.querySelector('#br-err');
+    if (!name) { err.hidden = false; err.textContent = '请填品牌名称'; return false; }
+    if (O.brands.some(b => b.name === name)) { err.hidden = false; err.textContent = '已经有这个品牌'; return false; }
+    const b = {id:uid('b'), name, desc:m.querySelector('#br-desc').value.trim(), status:'active', members:['owner'], at:nowIso()};
+    O.brands.push(b); O.cur = b.id; saveO(); log('新建品牌', name); toast('已新建，右上角已切换到这个品牌'); route(); });
+}
+function brandMembersModal(id){
+  const b = O.brands.find(x => x.id === id);
+  modal(`「${esc(b.name)}」的负责人`, Object.entries(USERS).map(([k, u]) => `<label class="check-row"><input type="checkbox" value="${k}" ${b.members.includes(k)?'checked':''} ${k==='owner'?'disabled':''}>${esc(u.name)}（${u.role}）</label>`).join('') +
+    '<div class="hint">所有者始终能看全部品牌；勾上的成员才看得到这个品牌</div>', '保存', m => {
+    b.members = ['owner', ...[...m.querySelectorAll('input:checked:not([disabled])')].map(x => x.value)];
+    saveO(); log('修改品牌负责人', b.name); toast('已保存'); route(); });
+}
+
 /* 审核 */
 let RV_MODEL = 'max';
 pages.review = sha => {
@@ -594,6 +759,8 @@ function readCamps(){
     phases: [...el.querySelectorAll('.phase')].map(ph => ({name: v(ph,'pname'), start: v(ph,'pstart'), end: v(ph,'pend')}))}));
 }
 pages['settings/campaigns'] = () => {
+  if (ORG) return head('活动期', '全局只设一份，所有品牌共用；复盘时再按品牌、店铺筛选') + `<section class="card fade">${(D.campaigns||[]).length ? `<div class="tbl-wrap"><table><thead><tr><th>活动</th><th>起止</th><th>阶段</th></tr></thead><tbody>${D.campaigns.map(c => `<tr><td>${esc(c.name)}</td><td class="num">${c.start} 到 ${c.end}</td><td class="sm t2">${esc(c.phases.map(p => p.name + ' ' + p.start.slice(5) + '到' + p.end.slice(5)).join('；') || '—')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">还没有建活动期</div>'}</section>
+    <div class="note" style="margin-top:12px">演示里活动期只读，读的是正式网页里建好的活动。正式版里活动期在这一页增删改，代表规格移到每个商品的详情页，按品牌分别设。</div>`;
   if (!LIVE) return head('活动与分组') + '<div class="card empty">演示版里不能建活动和分组，请在服务器上的网页里操作</div>';
   const cs = campDraft(), groups = [...new Set(D.products.map(p => p.group).filter(Boolean))];
   return head('活动与分组', '活动用来划定复盘的时间段，竞品组决定哪些商品放在一起比较') + `
@@ -661,9 +828,20 @@ function parseLinks(text){
     if (have.has(id)) return {raw, id, ok:false, msg:'已经在监测'}; if (seen.has(id)) return {raw, id, ok:false, msg:'和上面重复'};
     seen.add(id); return {raw, id, ok:true, msg:'可以添加'}; });
 }
-function addModal(){
-  const m = modal('添加商品', `<div class="field"><label for="links">商品链接，一行一个</label><textarea id="links" rows="6" placeholder="https://detail.tmall.com/item.htm?id=..."></textarea>
+function addModal(shopId){
+  if (ORG && !needBrand()) return;
+  const m = modal(ORG ? `添加商品到「${esc(brandName(curBrand()))}」${shopId ? ' · ' + esc(shopById(shopId).name) : ''}` : '添加商品', `<div class="field"><label for="links">商品链接，一行一个</label><textarea id="links" rows="6" placeholder="https://detail.tmall.com/item.htm?id=..."></textarea>
     <div class="hint">链接原样保存，活动入口参数会影响价格，不会删掉；同一个商品只是选中规格不同，算同一个</div></div><div id="parsed"></div>`, '添加', m => {
+      if (ORG) { const rows = parseLinks(m.querySelector('#links').value).filter(r => r.ok), brand = curBrand();
+        if (!rows.length) { m.querySelector('#parsed').insertAdjacentHTML('afterbegin','<div class="err" style="color:var(--up);font-size:12px">没有可以添加的链接</div>'); return false; }
+        let moved = 0;
+        rows.forEach(r => { const real = RAW.products.find(p => p.id === r.id);
+          if (real) { const sid = shopIdByName(real.shop); if (shopId && sid && sid !== shopId) moved++; if (sid) followShop(brand, sid);
+            const w = O.watches.find(x => x.brand === brand && x.product === r.id);
+            if (w) w.status = 'active'; else O.watches.push({brand, product:r.id, status:'active', at:nowIso(), by:USERS[S.user].name}); }
+          else { if (shopId) followShop(brand, shopId); O.pending.push({brand, pid:r.id, url:r.raw, shop:shopId || null, status:'active', at:nowIso()}); }
+          log('添加商品', `${brandName(brand)} · 商品 ${r.id}`); });
+        saveO(); toast(`已添加 ${rows.length} 个商品${moved ? `，其中 ${moved} 个其实属于别的店，已挂到正确的店` : ''}；演示里不会真的去采`); route(); return; }
       if (LIVE) { const btn = m.querySelector('[data-ok]'); btn.disabled = true; btn.textContent = '添加中…';
         api('products', {links: m.querySelector('#links').value}).then(async res => {
           m.querySelector('#parsed').innerHTML = res.results.map(r => `<div class="parse-row"><span class="pill ${r.ok?'ok':'bad'}">${esc(r.msg)}</span><span class="num t2">${esc(r.input)}</span></div>`).join('');
@@ -701,10 +879,12 @@ function route(){
   const h = location.hash.replace(/^#\//,'') || 'dashboard'; const [path, qs] = h.split('?'); const parts = path.split('/');
   const q = Object.fromEntries(new URLSearchParams(qs||''));
   let html, crumb;
+  if (ORG && RAW) D = orgView(RAW);
   if (parts[0]==='products' && parts[1]) { html = pages.product(parts[1]); crumb = '<a href="#/products">商品</a> / <b>商品详情</b>'; }
+  else if (ORG && parts[0]==='shops' && parts[1]) { html = pages.shop(parts[1]); crumb = '<a href="#/shops">竞品店铺</a> / <b>店铺详情</b>'; }
   else if (parts[0]==='review') { html = pages.review(parts[1]); crumb = '<b>待审核</b>'; }
   else { const key = parts[0]==='settings' ? path : parts[0]; html = (pages[key]||pages.dashboard)(null, q);
-    crumb = `<b>${({dashboard:'活动复盘','settings/campaigns':'设置 / 活动与分组',products:'商品',changes:'变化记录',batches:'采集记录','settings/collect':'设置 / 采集设置','settings/account':'设置 / 淘宝账号','settings/members':'设置 / 成员与日志'})[key]||'活动复盘'}</b>`; }
+    crumb = `<b>${({dashboard:'活动复盘',shops:'竞品店铺','settings/brands':'设置 / 品牌管理','settings/campaigns':ORG?'设置 / 活动期':'设置 / 活动与分组',products:'商品',changes:'变化记录',batches:'采集记录','settings/collect':'设置 / 采集设置','settings/account':'设置 / 淘宝账号','settings/members':'设置 / 成员与日志'})[key]||'活动复盘'}</b>`; }
   if (!S.friendOn && S.user==='member') { html = head('账号已停用', '') + '<div class="card empty">你的账号已被所有者停用，联系所有者恢复</div>'; }
   document.getElementById('page').innerHTML = html; document.getElementById('crumb').innerHTML = crumb; renderNav(path);
 }
@@ -719,9 +899,26 @@ document.addEventListener('click', e => {
   if (btn?.dataset.tab) { TAB[btn.dataset.id] = btn.dataset.tab; route(); return; }
   if (btn?.dataset.model) { RV_MODEL = btn.dataset.model; route(); return; }
   if (btn) { e.stopPropagation(); const a = btn.dataset.act;
-    if (a==='add') addModal();
+    if (a==='add') addModal(btn.dataset.shop);
+    if (a==='shop-add') shopAddModal();
+    if (a==='brand-add') brandAddModal();
+    if (a==='brand-members') brandMembersModal(btn.dataset.id);
+    if (a==='brand-toggle') { const b = O.brands.find(x => x.id === btn.dataset.id); b.status = b.status === 'active' ? 'disabled' : 'active'; saveO(); log(b.status==='active'?'启用品牌':'停用品牌', b.name); route(); }
+    if (a==='unfollow') { const f = O.follows.find(x => x.brand === btn.dataset.brand && x.shop === btn.dataset.shop), sh = shopById(f.shop);
+      const ps = products().filter(p => p.shopId === sh.id && (p.brands||[]).includes(f.brand));
+      modal('取消关注', `<p>取消「${esc(brandName(f.brand))}」对「${esc(sh.name)}」的关注？</p>${ps.length ? `<label class="check-row"><input type="checkbox" id="pause-too" checked>同时暂停这家店在这个品牌下的 ${ps.length} 个商品</label>` : ''}`, '取消关注', m => {
+        const also = m.querySelector('#pause-too')?.checked; f.status = 'unfollowed'; f.unfollowed = nowIso();
+        if (also) { O.watches.forEach(w => { if (w.brand === f.brand && ps.some(p => p.id === w.product)) w.status = 'paused'; }); O.pending.forEach(x => { if (x.brand === f.brand && x.shop === sh.id) x.status = 'paused'; }); }
+        saveO(); log('取消关注店铺', `${brandName(f.brand)} · ${sh.name}`); toast('已取消关注'); route(); }); }
+    if (a==='note-save') { const f = O.follows.find(x => x.brand === curBrand() && x.shop === btn.dataset.shop); f.note = document.getElementById('shop-note').value.trim(); saveO(); toast('备注已保存'); }
+    if (a==='unwatch' || (a==='toggle' && ORG)) { if (!needBrand()) return; const id = btn.dataset.id, brand = curBrand();
+      const w = O.watches.find(x => x.brand === brand && x.product === id) || O.pending.find(x => x.brand === brand && x.pid === id);
+      if (!w) { toast('这个商品不是当前品牌在盯的'); return; }
+      if (a === 'unwatch') { w.status = 'removed'; log('移除商品', `${brandName(brand)} · 商品 ${id}`); toast('已从当前品牌移除；别的品牌在盯的话照常采'); }
+      else { w.status = w.status === 'paused' ? 'active' : 'paused'; log(w.status==='paused'?'暂停监测':'恢复监测', `${brandName(brand)} · 商品 ${id}`); toast(w.status==='paused' ? '已暂停；只影响当前品牌' : '已恢复'); }
+      saveO(); route(); return; }
     if (a==='import') modal('批量导入', '<div class="note">正式版支持上传CSV，表头为：商品链接、本品或竞品、备注。演示里请用添加商品，一次粘贴多条链接。</div>');
-    if (a==='toggle' && LIVE) { const p = D.products.find(x => x.id === btn.dataset.id);
+    if (a==='toggle' && LIVE && !ORG) { const p = D.products.find(x => x.id === btn.dataset.id);
       api(`products/${p.watch_id}/toggle`, {}).then(async r => { await reload(); route(); toast(r.paused ? '已暂停，定时采集会跳过它' : '已恢复监测'); }).catch(() => toast('操作失败')); return; }
     if (a==='toggle') { S.paused[btn.dataset.id] = !S.paused[btn.dataset.id]; log(S.paused[btn.dataset.id]?'暂停监测':'恢复监测', `商品 ${btn.dataset.id}`); save(); route(); }
     if (a==='xlsx') exportXlsx();
@@ -735,7 +932,7 @@ document.addEventListener('click', e => {
       const bad = CAMP_EDIT.some(c => !c.name || !c.start || !c.end || c.start > c.end || c.phases.some(p => p.name && (!p.start || !p.end || p.start > p.end)));
       if (bad) { err.hidden = false; err.textContent = '每个活动都要填名称和起止日期，开始日期不能晚于结束日期；填了名称的阶段也要填起止日期'; return; }
       api('campaigns', {campaigns: CAMP_EDIT}).then(async () => { CAMP_EDIT = null; await reload(); route(); toast('活动已保存'); }).catch(() => toast('保存失败，请检查日期后重试')); }
-    if ((a==='approve' || a==='reject' || a==='unreview') && LIVE) { const sha = btn.dataset.sha;
+    if ((a==='approve' || a==='reject' || a==='unreview') && LIVE && !ORG) { const sha = btn.dataset.sha;
       const body = a==='unreview' ? {verdict:'undo'} : {verdict: a==='approve'?'ok':'reject', mechs: EDIT.mechs, by: USERS[S.user].name};
       api('reviews/' + sha, body).then(async () => { EDIT = null; await reload();
         const nx = a==='unreview' ? null : pendingReviews()[0]; toast(a==='approve'?'已确认':a==='reject'?'已驳回':'已撤回');
@@ -752,8 +949,9 @@ document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]'); if (go) location.hash = go.dataset.go;
 });
 document.addEventListener('change', e => {
-  if (e.target.id==='st' || e.target.id==='kw') { const kw = document.getElementById('kw').value.trim(), st = document.getElementById('st').value;
-    location.hash = '#/products?' + new URLSearchParams(Object.fromEntries(Object.entries({kw,st}).filter(([,v])=>v))); }
+  if (e.target.id==='st' || e.target.id==='kw' || e.target.id==='shopf') { const kw = document.getElementById('kw').value.trim(), st = document.getElementById('st').value, shop = document.getElementById('shopf')?.value || '';
+    location.hash = '#/products?' + new URLSearchParams(Object.fromEntries(Object.entries({kw,st,shop}).filter(([,v])=>v))); }
+  if (e.target.id==='brand-sel') { O.cur = e.target.value; saveO(); S.dash = {}; save(); if (/^#\/(shops|products)\//.test(location.hash)) location.hash = '#/' + location.hash.split('/')[1]; else route(); }
   if (e.target.id==='ck' && e.target.tagName==='SELECT') location.hash = '#/changes' + (e.target.value ? '?k='+encodeURIComponent(e.target.value) : '');
   if (e.target.dataset.mtype) EDIT.mechs[+e.target.dataset.mtype].type = e.target.value;
   if (e.target.id==='dash-c' || e.target.id==='dash-g') { S.dash = {c: document.getElementById('dash-c').value, g: document.getElementById('dash-g')?.value ?? '*'}; save(); route(); }
@@ -779,11 +977,12 @@ document.addEventListener('submit', e => { e.preventDefault(); const f = e.targe
     S.account.updated = new Date().toISOString(); S.account.status = '待验证'; log('更新淘宝Cookie', S.account.alias); save();
     f.querySelector('#ck').value=''; toast('演示环境：没有保存内容，只记了更新时间'); route(); }
 });
-document.getElementById('reset').addEventListener('click', () => { S = initState(); save(); toast('演示已重置'); location.hash = '#/dashboard'; route(); });
+document.getElementById('reset').addEventListener('click', () => { S = initState(); save(); if (ORG) { O = null; try { localStorage.removeItem(OKEY); } catch {} if (RAW) D = orgView(RAW); } toast('演示已重置'); location.hash = '#/dashboard'; route(); });
 (async () => {
   if (LIVE) {
-    document.querySelector('.demo-tag').textContent = '服务器实时数据';
-    document.querySelector('.demo-tag').title = '商品、价格、图片来自服务器上的定时采集；审核、设置、成员页的操作暂时只存在你的浏览器里';
+    document.querySelector('.demo-tag').textContent = ORG ? '品牌层级演示' : '服务器实时数据';
+    document.querySelector('.demo-tag').title = ORG ? '商品、价格、图片是服务器真实采集的数据；品牌、店铺、添加暂停商品、审核这些操作只存在你的浏览器里，不影响正式网页和每天的采集' : '商品、价格、图片来自服务器上的定时采集；审核、设置、成员页的操作暂时只存在你的浏览器里';
+    if (ORG) document.title = '竞品监测 · 品牌层级演示';
     try { await reload(); } catch { document.getElementById('page').innerHTML = '<div class="card empty">连不上服务器后台，请稍后刷新</div>'; return; }
     setInterval(async () => { if (!document.hidden && !document.querySelector('.mask') && !location.hash.startsWith('#/settings')) { try { await reload(); route(); } catch {} } }, 120000);
   }

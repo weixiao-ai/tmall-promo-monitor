@@ -185,6 +185,41 @@ def first_screen(page, nicks, dest):
         return {'error_type': type(exc).__name__}
 
 
+def build_observation(res, desc_text, body, coupon_rows, detail_limit):
+    """首屏数据加页面文字、优惠行，组装成一条观察。Playwright采集和Chrome扩展上传（collector/ingest.py）共用。"""
+    obs = parse(res, desc_text, detail_limit)
+    extra = (obs['page_price'].get('extra_price') or {})
+    label = extra.get('label') or ''
+    # 价格标签各商品不同（平台加补后、店铺优惠后……），按数据里的标签去页面文字里找
+    m = re.search(re.escape(label) + r'\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)(?![\d.])', body) if label else None
+    dom_after = m.group(1) if m else None
+    obs['dom_visible_prices'] = dict(prices(body), **({label: dom_after} if dom_after else {}))
+    obs['parser_version'] = 3  # 3：优惠按分组标题识别、含优惠横幅，并以页面上已享受、可再享两行为准
+    obs['dom_check'] = {'label': extra.get('label'), 'data_text': extra.get('text'), 'dom_text': dom_after,
+                        'match': dom_after == extra.get('text') if dom_after else None}
+    # 页面价格下面的「已享受:」「可再享:」两行，按页面上看到的原样记录（当前默认选中的规格）。
+    # 这两行的内容不一定都在上面解析的数据组件里（淡斑小白瓶的满200减25、官方立减就不在），以页面为准。
+    # 「17元红包」旁边还会出现一条带倒计时的「17元红包21:38」：倒计时每次都不一样，会被误判成新优惠，只留不带倒计时的那条
+    for row_ in coupon_rows:
+        plain = set(row_['items'])
+        row_['items'] = [t for t in row_['items']
+                         if not ((m := re.fullmatch(r'(.+?)\s*\d{1,2}:\d{2}(?::\d{2})?', t)) and m.group(1) in plain)]
+    obs['page_coupon_rows'] = coupon_rows
+    have = {pr['text']: pr for pr in obs['promos']}
+    for row_ in coupon_rows:
+        state = {'已享受': 'applied', '可再享': 'available'}.get(row_['label'], 'unknown')
+        for text in row_['items']:
+            pr = have.get(text)
+            if not pr:
+                pr = {'source_type': 'PAGE_COUPON_ROW', 'group_title': row_['label'], 'text': text,
+                      'sku_scope': 'selected_sku', 'included_in_displayed_price': 'unknown',
+                      'account_specific': bool(re.search(r'新客|首单|新人', text))}
+                obs['promos'].append(pr)
+                have[text] = pr
+            pr['state'] = state
+    return obs
+
+
 def collect(row, cookies, nicks, args, dest, run_id, ctx=None):
     """Collect one watchlist row into dest/observation.json; returns the record.
 
@@ -273,32 +308,8 @@ def collect(row, cookies, nicks, args, dest, run_id, ctx=None):
                 rec['status'] = gate
                 rec.pop('observed_at', None)
                 return
-            obs = parse(res, desc.get('text'), args.detail_limit)
-            extra = (obs['page_price'].get('extra_price') or {})
-            label = extra.get('label') or ''
-            # 价格标签各商品不同（平台加补后、店铺优惠后……），按数据里的标签去页面文字里找
-            m = re.search(re.escape(label) + r'\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)(?![\d.])', body) if label else None
-            dom_after = m.group(1) if m else None
-            obs['dom_visible_prices'] = dict(prices(body), **({label: dom_after} if dom_after else {}))
-            obs['parser_version'] = 3  # 3：优惠按分组标题识别、含优惠横幅，并以页面上已享受、可再享两行为准
-            obs['dom_check'] = {'label': extra.get('label'), 'data_text': extra.get('text'), 'dom_text': dom_after,
-                                'match': dom_after == extra.get('text') if dom_after else None}
+            obs = build_observation(res, desc.get('text'), body, page.evaluate(COUPON_ROWS_JS), args.detail_limit)
             obs['detail_source'] = 'getdesc' if 'text' in desc else desc.get('error', 'getdesc_not_seen')
-            # 页面价格下面的「已享受:」「可再享:」两行，按页面上看到的原样记录（当前默认选中的规格）。
-            # 这两行的内容不一定都在上面解析的数据组件里（淡斑小白瓶的满200减25、官方立减就不在），以页面为准。
-            obs['page_coupon_rows'] = page.evaluate(COUPON_ROWS_JS)
-            have = {pr['text']: pr for pr in obs['promos']}
-            for row_ in obs['page_coupon_rows']:
-                state = {'已享受': 'applied', '可再享': 'available'}.get(row_['label'], 'unknown')
-                for text in row_['items']:
-                    pr = have.get(text)
-                    if not pr:
-                        pr = {'source_type': 'PAGE_COUPON_ROW', 'group_title': row_['label'], 'text': text,
-                              'sku_scope': 'selected_sku', 'included_in_displayed_price': 'unknown',
-                              'account_specific': bool(re.search(r'新客|首单|新人', text))}
-                        obs['promos'].append(pr)
-                        have[text] = pr
-                    pr['state'] = state
             gate = gate_now()
             if gate:
                 rec['status'] = gate

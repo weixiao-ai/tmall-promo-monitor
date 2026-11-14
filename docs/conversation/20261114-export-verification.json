@@ -1,0 +1,35 @@
+{
+  "validated_at": "2026-11-14",
+  "timezone": "Asia/Seoul",
+  "scope": "this_chat_only",
+  "ui_history_pages_complete": true,
+  "ui_message_count_at_initial_read": 101,
+  "exported_messages": 100,
+  "exported_user_messages": 30,
+  "exported_assistant_messages": 70,
+  "excluded_current_export_progress_messages": 1,
+  "ui_and_local_message_ids_match": true,
+  "timestamps_monotonic": true,
+  "full_transcript_headings": 100,
+  "reading_version_user_messages": 30,
+  "reading_version_source_anchors_valid": true,
+  "sensitive_pattern_scan": "passed",
+  "full_text_source": "local UI message completion events; only UserMessage and AgentMessage",
+  "files": [
+    {
+      "path": "20261114-conversation-full.md",
+      "bytes": 55610,
+      "sha256": "b34dbb185afd1867b13d5ad985a87ae01029fd6c388ba2d73ec77d62b9e025d9"
+    },
+    {
+      "path": "20261114-conversation-messages.json",
+      "bytes": 93362,
+      "sha256": "97d16b2013124022a239e8c1f31a3557b8f71c4f5aaa629a1bffb3f8a36a0566"
+    },
+    {
+      "path": "20261114-requirements-dialogue.md",
+      "bytes": 23858,
+      "sha256": "36a51642fdec162371d29068e4365dd8f1cbe3b28377ba84316dfad2f617f21f"
+    }
+  ]
+}

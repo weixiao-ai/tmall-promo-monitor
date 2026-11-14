@@ -295,3 +295,8 @@ erDiagram
 | lease_owner、lease_until | VARCHAR(64)、DATETIME(3) | 哪个工作进程领了、租约到期时间，到期没完成可被重新领取 |
 | started_at、finished_at | DATETIME(3) | 实际开始结束时间 |
 | error_code、error_message | VARCHAR(64)、VARCHAR(500) | 失败原因，脱敏 |
+
+## 9．2026-11-14调整：品牌、竞品店铺层级
+
+新增品牌、品牌负责人、关注店铺三张表，升级店铺表和商品表，`watch_item`从「一个监测入口」改为「一个品牌盯一个商品」，采集任务改挂商品。完整表设计见`docs/pm-20261114-brand-shop-structure.md`第6节，以那里为准。
+

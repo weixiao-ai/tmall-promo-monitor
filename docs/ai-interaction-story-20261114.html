@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>竞品监测AI协作全过程</title>
+<style>
+:root{
+  --bg:#f6f5f1;--panel:#fff;--panel-2:#faf9f6;--ink:#1d2022;--ink-2:#4b5155;--muted:#80868a;--line:#e3e1db;--line-2:#eeece7;
+  --accent:#0f6b63;--accent-soft:#e2f1ee;--warn:#9a5b0c;--warn-soft:#fbf0dc;--bad:#a8322a;--bad-soft:#fbe7e5;--ok:#2f6b2f;--ok-soft:#e6f2e2;
+  --codex:#5b4bb3;--codex-soft:#ece9fb;--claude:#b45309;--claude-soft:#fcefe2;--sys:#55606a;--sys-soft:#eceff1;
+  --sans:-apple-system,"PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",sans-serif;
+  --serif:"Songti SC","Noto Serif SC","STSong",serif;
+  --mono:"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141617;--panel:#1c1f21;--panel-2:#202427;--ink:#e8e6e1;--ink-2:#b7b9b6;--muted:#868c8f;--line:#30353a;--line-2:#272b2f;
+  --accent:#5cc2b6;--accent-soft:#16312e;--warn:#e0a650;--warn-soft:#33281a;--bad:#ec8a80;--bad-soft:#3a201d;--ok:#8fcf86;--ok-soft:#1e2f1c;
+  --codex:#a99cf2;--codex-soft:#25223a;--claude:#f0a35e;--claude-soft:#35261a;--sys:#a9b4bd;--sys-soft:#262b30}}
+:root[data-theme="dark"]{
+  --bg:#141617;--panel:#1c1f21;--panel-2:#202427;--ink:#e8e6e1;--ink-2:#b7b9b6;--muted:#868c8f;--line:#30353a;--line-2:#272b2f;
+  --accent:#5cc2b6;--accent-soft:#16312e;--warn:#e0a650;--warn-soft:#33281a;--bad:#ec8a80;--bad-soft:#3a201d;--ok:#8fcf86;--ok-soft:#1e2f1c;
+  --codex:#a99cf2;--codex-soft:#25223a;--claude:#f0a35e;--claude-soft:#35261a;--sys:#a9b4bd;--sys-soft:#262b30}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.8 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-underline-offset:3px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:16px;height:60px}
+.bar b{font-size:15px;letter-spacing:.5px}
+.bar .sp{flex:1}
+.tabs{display:flex;gap:4px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{border:0;background:none;padding:6px 14px;border-radius:7px;cursor:pointer;min-height:36px;color:var(--ink-2);transition:background .15s,color .15s}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:600}
+.icon-btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;min-width:36px;height:36px;cursor:pointer;padding:0 10px;font-size:13px;color:var(--ink-2)}
+.icon-btn:hover{color:var(--ink)}
+.hero{padding:56px 0 32px}
+.eyebrow{font-size:12px;letter-spacing:2px;color:var(--muted)}
+h1{font-family:var(--serif);font-size:clamp(30px,4.6vw,46px);line-height:1.3;margin:14px 0 18px;font-weight:700;letter-spacing:0;text-wrap:balance}
+.lede{font-size:17px;color:var(--ink-2);max-width:760px;margin:0}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0 0}
+.fact{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.fact b{display:block;font-family:var(--mono);font-size:24px;line-height:1.3}
+.fact span{font-size:12px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:20px;font-size:13px;color:var(--ink-2)}
+.who{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:20px;padding:0 9px;border-radius:999px;white-space:nowrap;font-weight:600}
+.who::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.who.codexA,.who.codexB{color:var(--codex);background:var(--codex-soft)}
+.who.claude{color:var(--claude);background:var(--claude-soft)}
+.who.sys{color:var(--sys);background:var(--sys-soft)}
+.who.me{color:var(--accent);background:var(--accent-soft)}
+section.view[hidden]{display:none}
+h2{font-family:var(--serif);font-size:28px;margin:0 0 6px;font-weight:700}
+.sec{padding:36px 0 8px;border-top:1px solid var(--line);margin-top:24px}
+.sec:first-child{border-top:0;margin-top:0}
+.sec-n{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:1px}
+.sec p.intro{color:var(--ink-2);max-width:780px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.bg-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-top:18px}
+.bg-grid h3,.sol h3{font-size:16px;margin:0 0 8px}
+.bg-grid p,.bg-grid li{color:var(--ink-2);font-size:14px}
+.bg-grid ul{margin:0;padding-left:18px}
+.built{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.built div{background:var(--panel-2);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--ink-2)}
+.built b{display:block;color:var(--ink);font-size:14px;margin-bottom:2px}
+.turn{margin:18px 0 0;padding:14px 18px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-size:14px;color:var(--ink)}
+.hyps{display:grid;gap:12px;margin-top:20px}
+.hyp{display:grid;grid-template-columns:44px 1fr;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.hyp .n{font-family:var(--mono);font-size:20px;color:var(--muted);padding-top:2px}
+.hyp-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:8px}
+.hyp-h h3{font-size:17px;margin:0;flex:1 1 320px;line-height:1.5}
+.verdict{font-size:12px;font-weight:600;padding:2px 10px;border-radius:6px;white-space:nowrap}
+.v-no{color:var(--bad);background:var(--bad-soft)} .v-part{color:var(--warn);background:var(--warn-soft)}
+.v-yes{color:var(--ok);background:var(--ok-soft)} .v-open{color:var(--sys);background:var(--sys-soft)}
+.hyp dl{display:grid;grid-template-columns:72px 1fr;gap:4px 12px;margin:0;font-size:14px}
+.hyp dt{color:var(--muted)} .hyp dd{margin:0;color:var(--ink-2)}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:22px 0 4px;font-size:13px}
+.chain span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 12px}
+.chain i{font-style:normal;color:var(--muted)}
+.sols{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:20px}
+.sol{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.sol p{font-size:14px;color:var(--ink-2);margin:0 0 8px}
+.state{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:6px;margin-bottom:8px}
+.s-done{color:var(--ok);background:var(--ok-soft)} .s-code{color:var(--warn);background:var(--warn-soft)} .s-idea{color:var(--sys);background:var(--sys-soft)}
+.status-box{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.status-box .card h3{font-size:15px;margin:0 0 6px}
+.status-box ul{margin:0;padding-left:18px;font-size:14px;color:var(--ink-2)}
+.steps{counter-reset:s;display:grid;gap:8px;margin-top:12px}
+.steps div{counter-increment:s;display:grid;grid-template-columns:30px 1fr;font-size:14px;color:var(--ink-2)}
+.steps div::before{content:counter(s);font-family:var(--mono);color:var(--accent);font-weight:600}
+.lessons{display:grid;gap:10px;margin-top:16px}
+.lesson{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:14px;color:var(--ink-2)}
+.lesson b{color:var(--ink)}
+/* 会话明细 */
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 13px;font-size:13px;cursor:pointer;min-height:34px;color:var(--ink-2)}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.search{flex:1 1 220px;min-width:0;height:36px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--panel)}
+.count{font-size:12px;color:var(--muted);margin:6px 0 0}
+.phase{margin-top:30px}
+.phase-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.phase-h b{font-family:var(--mono);color:var(--muted);font-size:13px}
+.phase-h h3{margin:0;font-size:18px;font-family:var(--serif)}
+.phase-h small{color:var(--muted);font-size:12px;margin-left:auto}
+.ev{display:grid;grid-template-columns:96px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid var(--line-2)}
+.ev:last-child{border-bottom:0}
+.ev-t{font-family:var(--mono);font-size:13px;color:var(--ink-2);line-height:1.5}
+.ev-t small{display:block;color:var(--muted);font-family:var(--sans);font-size:11px}
+.ev-b{min-width:0}
+.ev-b .who{margin-bottom:6px}
+.say{margin:0 0 6px;font-size:15px;color:var(--ink)}
+.say::before{content:"我：";color:var(--accent);font-weight:600}
+.ev.sysev .say::before{content:"事件：";color:var(--sys)}
+.did,.got{margin:0;font-size:14px;color:var(--ink-2)}
+.did::before{content:"AI做了：";color:var(--muted)}
+.got::before{content:"结果：";color:var(--muted)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:48px;padding:20px 0 48px;font-size:12px;color:var(--muted)}
+footer p{margin:0 0 6px}
+@media (max-width:860px){.facts{grid-template-columns:repeat(2,1fr)}.bg-grid,.sols,.status-box{grid-template-columns:1fr}.built{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){
+  .wrap{padding:0 16px}.bar{height:auto;flex-wrap:wrap;padding:10px 0;gap:10px}.bar b{width:100%}
+  .hero{padding:32px 0 20px}.built{grid-template-columns:1fr}
+  .hyp{grid-template-columns:1fr;gap:4px}.hyp dl{grid-template-columns:1fr}.hyp dt{margin-top:6px}
+  .ev{grid-template-columns:1fr;gap:4px}.ev-t small{display:inline;margin-left:8px}.phase-h small{margin-left:0;width:100%}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media print{
+  header.top,.tools,.count{display:none}section.view[hidden]{display:block}
+  body{background:#fff;font-size:11pt}.card,.hyp,.sol,.fact,.lesson{break-inside:avoid}.ev{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+  <b>竞品监测 · AI协作全过程</b><div class="sp"></div>
+  <div class="tabs" role="tablist" aria-label="切换视图">
+    <button role="tab" id="tab-story" aria-controls="story" aria-selected="true">讲述逻辑</button>
+    <button role="tab" id="tab-log" aria-controls="log" aria-selected="false">会话明细</button>
+  </div>
+  <button class="icon-btn" id="theme" type="button" aria-label="切换深浅色">深浅色</button>
+</div></header>
+
+<main class="wrap">
+<div class="hero">
+  <div class="eyebrow">2026-11-13 16:27 至 11-14 22:55 · 北京时间</div>
+  <h1>想看竞品的主图和玩法，<br>卡在淘宝登录上，最后靠真实浏览器解开</h1>
+  <p class="lede">这一页把两天里我和两个AI的全部交互按时间排在一起：Codex负责起步和最后的登录稳定性，Claude负责中间的设计和实施。「讲述逻辑」按背景、我对原因的假设、找到的解决方案来讲，最后是下一阶段的方向；「会话明细」是逐条的原始过程。</p>
+  <div class="facts">
+    <div class="fact"><b>3段</b><span>会话：Codex起步、Claude实施、Codex稳定性</span></div>
+    <div class="fact"><b>约30小时</b><span>从第一句话到最近一次更新</span></div>
+    <div class="fact"><b>11个</b><span>监测中的天猫商品</span></div>
+    <div class="fact"><b>10个</b><span>先后提出的原因假设</span></div>
+  </div>
+  <div class="legend"><span class="who codexA">Codex</span><span class="who claude">Claude</span><span class="who sys">系统事件</span><span>聊天里出现过的密码、密钥、Cookie、机器人地址和真实姓名，本页一律不收录。</span></div>
+</div>
+
+<section class="view" id="story" role="tabpanel" aria-labelledby="tab-story">
+
+<div class="sec" id="bg">
+  <div class="sec-n">01 · 背景</div>
+  <h2>我想解决的问题，和做到了哪一步</h2>
+  <p class="intro">起点很具体：大促期间，竞品换了什么主图，价格怎么调，送了什么。我想每天自动看，活动结束后能复盘。</p>
+  <div class="bg-grid">
+    <div class="card">
+      <h3>需求是怎么长出来的</h3>
+      <ul>
+        <li>一开始只想追主图变化，拿一个OLAY商品做样本。</li>
+        <li>很快发现主图不够：要每个规格的价格、页面上的优惠、图上写的机制。</li>
+        <li>图片链接会被换，所以要把图片文件本身存下来。</li>
+        <li>给朋友用，要部署到服务器，做成一个能管理的后台网页。</li>
+        <li>做完一版首页后发现没用，讨论后明确：<b>主要用途是活动结束后的复盘</b>。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>11月13日晚上已经做出来的</h3>
+      <p>采集、存档、识别、展示这条线都通了，服务器每天定时采三轮。</p>
+      <div class="built">
+        <div><b>全规格价格</b>首屏数据一次拿全</div>
+        <div><b>页面优惠</b>以已享受、可再享为准</div>
+        <div><b>原图归档</b>按内容哈希去重</div>
+        <div><b>主图识别</b>千问Flash加人工审核</div>
+        <div><b>首屏截图</b>每次采集都存</div>
+        <div><b>复盘首页</b>总览、日历、变动、Excel</div>
+      </div>
+    </div>
+  </div>
+  <div class="turn"><b>转折：</b>11月14日0:30那一轮，采到第5个商品时页面显示未登录，第6个直接跳到淘宝登录页，整轮中断。之后所有工作都围绕一个问题：怎么在登录状态下稳定地把数据拿到。</div>
+</div>
+
+<div class="sec" id="hyp">
+  <div class="sec-n">02 · 原因假设</div>
+  <h2>我对掉登录原因的十个假设</h2>
+  <p class="intro">按提出的先后排列。每个假设都写了是谁提的、怎么验证的、结论是什么。前后看下来，原因是一层一层剥开的，不是一次猜中的。</p>
+  <div class="chain" aria-label="假设演变"><span>Cookie能长期用</span><i>→</i><span>Cookie到寿命了</span><i>→</i><span>旧Cookie被反复重放</span><i>→</i><span>服务器环境被认出</span><i>→</i><span>浏览器一关会话就丢</span><i>→</i><span>账号本身被盯上？</span><i>→</i><span>是程序控制的浏览器过不了重新确认</span></div>
+  <div class="hyps" id="hyps"></div>
+</div>
+
+<div class="sec" id="sol">
+  <div class="sec-n">03 · 解决方案</div>
+  <h2>我最后找到的解决方案</h2>
+  <p class="intro">没有一个开关能一下子解决。现在的方案由五层组成：先让问题看得见，再换掉被识别的环境，再想办法保住登录，同时守住不碰的线，最后留一个备选。</p>
+  <div class="sols" id="sols"></div>
+  <div class="status-box">
+    <div class="card"><h3>现在能确定的</h3><ul>
+      <li>在我平时用的Chrome里装扩展能采到：11-14晚一整轮11个商品全部在登录状态下采到，截图齐全。</li>
+      <li>服务器加程序浏览器这条路走不通：对照试验第2个商品就弹滑块。</li>
+      <li>淘宝确实会在访问中换发登录凭证，复制Cookie的做法天然不稳。</li>
+      <li>出了问题能第一时间知道，并且不会带着错误的登录状态继续采。</li>
+    </ul></div>
+    <div class="card"><h3>还没有证明的</h3><ul>
+      <li>扩展能不能连续几天每天三轮都不用重新登录。第一次定时采集是11-15 0:30。</li>
+      <li>加拿大鹅要求登录，是这个奢品商品自己的规则，还是那一刻会话恰好到期。</li>
+      <li>官方或第三方接口能不能拿到88VIP价格和页面玩法，没有实测。</li>
+    </ul></div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3 style="font-size:15px;margin:0">下一步的顺序</h3><div class="steps">
+    <div>扩展按每天3轮观察3天：9轮、99次商品观察，至少95%在登录状态下采到，手动重新登录不超过1次。</div>
+    <div>稳定后，在家里常开的Windows电脑装Chrome和扩展，接替这台Mac，挂上漏传提醒。</div>
+    <div>按已确认的设计，把品牌、竞品店铺这一层做进正式网页和数据。</div>
+    <div>攻克店铺页和热销商品发现：打开竞品店铺读热销列表，让我勾选要盯的商品。</div>
+  </div></div>
+</div>
+
+<div class="sec" id="next">
+  <div class="sec-n">04 · 下一阶段</div>
+  <h2>从一张商品清单，到品牌和竞品店铺</h2>
+  <p class="intro">采集跑通以后，我想按实际工作来组织：我负责3M这样的品牌，为它挑要关注的竞品店铺，再从店铺里挑要盯的商品，活动结束后按品牌、店铺、活动期复盘。和Claude一步一步确认了设计，先做了一版能点的demo。</p>
+  <div class="bg-grid">
+    <div class="card"><h3>定下来的</h3><ul>
+      <li>层级是品牌 → 竞品店铺 → 商品，不要品类。</li>
+      <li>一个人可以负责多个品牌；所有者看全部，成员只看自己负责的品牌。</li>
+      <li>同一家店、同一个商品只存一份、只采一次，可以被多个品牌同时关注。</li>
+      <li>本品店铺先不采；活动期全局一份，所有品牌共用。</li>
+      <li>先粘贴商品链接挑商品；店铺热销商品发现以后要攻克。</li>
+    </ul></div>
+    <div class="card"><h3>现在的进度</h3><ul>
+      <li>设计文档：对象、关联、页面、MySQL表结构都已确认，在<code>docs/pm-20261114-brand-shop-structure.md</code>。</li>
+      <li>demo：服务器上单独地址<code>/monitor/brand-demo.html</code>，用真实采集数据加示例品牌层级，操作只存在浏览器里。</li>
+      <li>正式网页和采集清单还没改，等我确认demo。</li>
+    </ul></div>
+  </div>
+</div>
+
+<div class="sec" id="lesson">
+  <div class="sec-n">05 · 我的复盘</div>
+  <h2>这次协作里值得记下来的几件事</h2>
+  <div class="lessons">
+    <div class="lesson"><b>先验证最大的风险，再做配套。</b>能不能稳定拿到数据，是整个项目的地基。复盘首页、Windows安装包、常驻服务都做在了稳定性被证明之前。我两次把方向拉回来：一次是首页看不到有价值的内容，一次是让Codex先完成稳定获取，而不是先调Windows。</div>
+    <div class="lesson"><b>一次只改一个变量，才分得清原因。</b>01:25那次对照试验只改了一处：整轮只开一个浏览器、只放一次Cookie。它一次排除了「只是Cookie被反复重放」这个解释，比之前换三次Cookie都有用。</div>
+    <div class="lesson"><b>表象相同，原因可能完全不同。</b>Mac上第一次补采被判成滑块，其实是登录没带过来，加上程序把登录页误判成了验证页，和淘宝风控无关。每次被拦都先截图、查证据，再下结论。</div>
+    <div class="lesson"><b>能用了也要逐条核对数据。</b>扩展第一次整轮采集，登录、截图全都正常，但第2到第10个商品存的是上一个商品的页面。是Claude按商品编号逐个核对才发现的，那一批随即删掉重采。看起来顺利的时候，最容易漏掉这种错位。</div>
+    <div class="lesson"><b>先换掉根因所在的那一层，再谈修补。</b>换Cookie、延长等待、常驻浏览器都在修补程序控制的浏览器，换成真实浏览器加扩展以后，问题直接消失了一大半。</div>
+    <div class="lesson"><b>两个AI并行时，靠文件交接最稳。</b>工单、工作记录、提交记录是两边共同的依据。Codex在下午那段会话里读不到Claude的逐条聊天，就是靠工作记录和工单接上的。</div>
+    <div class="lesson"><b>凭据不该发在聊天里。</b>数据库密码、服务器密码、模型密钥、两份淘宝Cookie、飞书机器人地址都在聊天里出现过。它们会留在会话记录里，建议把这些密码和密钥都换一遍，以后用终端命令直接输入到服务器。</div>
+  </div>
+</div>
+</section>
+
+<section class="view" id="log" role="tabpanel" aria-labelledby="tab-log" hidden>
+  <div class="sec" style="border-top:0">
+    <div class="sec-n">会话明细</div>
+    <h2>按北京时间排列的全部交互</h2>
+    <p class="intro">「我」是我在对话里说的话，有的是原话，有的是压缩后的意思。标「约」的时间是会话中途插入的消息，没有单独的时间戳，按前后位置估计。Codex记录里的时间已从世界时换算成北京时间。</p>
+    <div class="tools">
+      <div class="chips" role="group" aria-label="按会话筛选">
+        <button type="button" data-f="all" aria-pressed="true">全部</button>
+        <button type="button" data-f="codexA" aria-pressed="false">Codex · 起步</button>
+        <button type="button" data-f="claude" aria-pressed="false">Claude · 实施</button>
+        <button type="button" data-f="codexB" aria-pressed="false">Codex · 稳定性</button>
+        <button type="button" data-f="sys" aria-pressed="false">系统事件</button>
+      </div>
+      <input class="search" id="q" type="search" placeholder="搜索：Cookie、滑块、复盘、主图……" aria-label="搜索会话明细">
+    </div>
+    <p class="count" id="count" role="status" aria-live="polite"></p>
+    <div id="events"></div>
+    <p class="empty" id="empty" hidden>没有符合条件的记录，换个关键词试试。</p>
+  </div>
+</section>
+
+<footer>
+  <p>来源：Codex会话记录（本机<code>~/.codex/sessions</code>，11月13日和14日共两段，其中派生的审查会话只取用户消息）、本次Claude会话记录、<code>WORKLOG.md</code>、<code>docs/tickets/02-login-stability.md</code>、<code>docs/tickets/02-experiments.csv</code>、Codex整理的<code>project-conversation-recap-20261114.html</code>。</p>
+  <p>提交：3e28970（服务器采集、网页、主图识别），9fa4c5f（复盘首页、飞书通知、改家里电脑采集），7132c09（分支fix/login-stability，常驻Chrome与拦截即停，离线测试56项通过）。Chrome扩展、接收接口和品牌层级demo截至最近一次更新还没有提交。</p>
+  <p>设计和说明：<code>docs/extension-setup.md</code>（扩展安装使用）、<code>docs/pm-20261114-brand-shop-structure.md</code>（品牌和竞品店铺结构设计）。整理这一页时没有访问淘宝，也没有改动服务器。</p>
+</footer>
+</main>
+
+<script>
+const HYPS = [
+  {who:'我', when:'11-13 18:31 对Codex', t:'Cookie可以长期用，放进去就行', how:'服务器用这份Cookie定时采集。', got:'当晚约60次商品页都正常，11-14 0:30那轮中断，Cookie从导入到失效大约6小时。', v:'no', vt:'推翻'},
+  {who:'默认想法', when:'11-14 01:11', t:'Cookie到寿命了，换一份新的就好', how:'我贴了一份新Cookie，换上后补采。', got:'登录检查通过，补采到第4个商品又跳登录页，1分钟后再查已未登录。新Cookie只活了1分钟，和寿命无关。', v:'no', vt:'推翻'},
+  {who:'Claude', when:'11-14 01:20', t:'每采一个商品都重新放一遍同一份旧Cookie，淘宝中途换发的新凭证被扔掉了', how:'对照试验：整轮只开一个浏览器、只在开头放一次Cookie，记录每个商品后被换掉的Cookie名字。', got:'第1个商品成功，淘宝当场换掉了cookie2和_tb_token_，说明确实在换发；但第2个商品弹出滑块。只修这一点不够。', v:'part', vt:'部分成立'},
+  {who:'我', when:'11-14 01:13', t:'像是服务器这个环境直接被踢掉了', how:'Claude查服务器上采集浏览器对外暴露的特征，再看对照试验里出现的Cookie。', got:'浏览器名称写着HeadlessChrome，「是否由程序控制」为是，系统Linux，IP在阿里云机房；滑块出现时多了一项淘宝反机器人系统的测试Cookie。服务器从此停止访问淘宝。', v:'yes', vt:'基本成立'},
+  {who:'我', when:'11-14 约01:20', t:'之前能成功，是因为之前是在本地采的吗', how:'对照采集记录。', got:'之前成功的几轮也在服务器上。更可能是风控分数随着访问一点点累积，到0:30被判异常。这一点没法证实。', v:'no', vt:'不成立'},
+  {who:'我问Codex', when:'11-14 01:25', t:'抓到的repWd.json请求就是掉登录的原因', how:'Codex分析我贴的抓包。', got:'只有请求没有响应，这是一条设备环境上报，不能当成退出登录的接口。复制来的Cookie字符串也丢了域、路径、有效期等信息，不能凭它判断是不是会话Cookie。', v:'open', vt:'证据不足'},
+  {who:'表象', when:'11-14 01:29', t:'在Mac上登录了还被拦，说明家里网络也被风控了', how:'用采集用的Chrome打开商品页，查登录Cookie和页面文字。', got:'采集用的Chrome一项登录Cookie都读不到：Mac把Cookie用钥匙串加密，程序打开的Chrome解不开。页面上的「获取验证码」又被误判成滑块。改在采集用的Chrome里扫码后，4个商品全部成功。', v:'no', vt:'不是风控'},
+  {who:'Claude', when:'11-14 14:17', t:'浏览器一关，核心登录Cookie就没了，每次重开都要靠淘宝自动登回去', how:'查专用资料夹里每项登录Cookie的有效期，开一次商品页看跳转。', got:'cookie2、_tb_token_、unb等会话Cookie都不在，有效期一年的长期Cookie还在。一次22秒后自动登了回去，下一次停在登录页不动。Codex据此改成Chrome常驻、只开关标签页。', v:'yes', vt:'成立'},
+  {who:'我和两个AI', when:'11-14 15:05', t:'账号本身已经被淘宝风控盯上了', how:'要看日常Chrome是否还在登录，手机淘宝有没有异地登录或安全提醒；后来直接在日常Chrome里装扩展采集。', got:'当时答不上来。晚上在日常Chrome里采了一整轮，11个商品都在登录状态下采到，没有弹滑块，说明账号本身没有被封，问题出在拿着登录的那个环境。', v:'no', vt:'基本排除'},
+  {who:'我问，Claude分析', when:'11-14 22:05', t:'淘宝允许长期登录，是程序控制的浏览器在重新确认登录时过不了风控', how:'不再用程序控制浏览器：写一个Chrome扩展，装在我平时用的Chrome里，让它按时自己打开商品页、读数据、截首屏、签名上传服务器。', got:'22:17试采1个成功；22:28整轮11个全部在登录状态下采到，页面编号逐个核对一致，首屏截图齐全。加拿大鹅那一轮出现过一次要求登录，扫码后恢复。还要连续观察几天才能下定论。', v:'yes', vt:'初步成立'}
+];
+const SOLS = [
+  {s:'done', st:'已上线，首轮11个全部采到', t:'换掉程序控制：Chrome扩展', p:'在我平时用的Chrome里装一个自己写的扩展。登录就是我本人扫码的那份，不复制Cookie、不隐藏任何标记。每天0:30、12:00、20:30自己打开商品页，读首屏数据、优惠行、详情图，截首屏，签名后上传。网页上加减商品，下一轮自动生效。'},
+  {s:'done', st:'已上线', t:'让问题看得见：飞书通知', p:'一轮没采全、采集前登录检查没通过、到点没收到数据，都会发到飞书群，写清楚停在哪个商品、要做什么。0:30那次中断就是靠它补发的通知。'},
+  {s:'done', st:'已上线', t:'服务器只收不采，接口要签名', p:'阿里云服务器不再访问淘宝，只负责接收数据、下载原图、网页展示、识别主图和发通知。扩展的每个请求都带签名，5分钟内有效、不能重放；商品编号对不上的数据直接拒收。'},
+  {s:'code', st:'被扩展方案取代，代码保留', t:'程序控制的Chrome常驻', p:'Codex做过专用Chrome常驻、每轮只开关标签页的方案，离线测试56项通过，但真实淘宝没打开过。换成扩展后不再需要，代码留在fix/login-stability分支上。'},
+  {s:'done', st:'已写进规则', t:'守住不碰的线', p:'第一次遇到登录页或验证就停下整轮，不自动拖滑块，不伪装浏览器指纹，不用代理池和多账号。每个时段只试一次，商品之间隔8到15秒。'},
+  {s:'idea', st:'备选，未实测', t:'官方或第三方接口兜底', p:'淘宝联盟开放平台、万邦等数据服务商可以在页面采集失败时留下价格，但拿不到88VIP价格和页面玩法，要和页面同时间、同规格对照后才能用。'}
+];
+const P = [
+ {n:'01', t:'从一个想法和一个样本开始', d:'11-13 16:27 至 17:14 · Codex', ev:[
+  ['codexA','16:27','发来ShoppingPlatImgCatcher，想做自己竞品店铺大促期间的主图变化监测，了解活动情况和活动机制。','研究这个开源仓库。','能参考采图，但没有连续快照、促销字段和变化分析；开始记录之前的大促主图补不回来。'],
+  ['codexA','16:30','平台是淘宝，给了一个OLAY商品链接，想从主图知道促销活动。','用浏览器读当前规格的价格、主图和文案。','优惠前639元，补贴后562.32元，预计券后约502.32元，主图写「买3享6件正装量」。这些只代表当次登录状态和活动入口。'],
+  ['codexA','16:32','可以操作我的浏览器。以后想输入官方店铺名拿热卖品价格，先跑通用链接采。','定下先链接、后店铺的顺序。','按店铺名自动发现热卖品至今没做。'],
+  ['codexA','16:35','要结构化存储，图片链接存数据库，导出表格时再转成图片。随后问有什么字段，又改口：要归档图片，担心链接被换。','建SQLite样本，再改成保存图片文件本身，按内容哈希去重。','1店1商品4规格的样本；9个图片文件、15次归档关联，测试覆盖同链接换图、下载失败。'],
+  ['codexA','16:42','视觉读取是怎么做的？以后部署到服务器给朋友用，要不要单独接模型？','说明需要单独接一个视觉模型。','后来选了阿里百炼的千问。'],
+  ['codexA','16:44','在我的数据库里建库测试；浏览器读会不会太慢，有没有JSON；能不能直接拿页面背后的接口JSON。我在聊天里给了数据库连接信息。','在已有MySQL里建独立测试库，在浏览器里找到pcdetail.data.adjust接口。','一份接口响应带4个规格的价格；回读和重复导入通过。数据库账号密码本页不收录。'],
+  ['codexA','17:00','换规格价格会变是正常的，把这个链接所有规格的价格都拿下来。','从接口响应里取全部规格。','4个规格补贴后价502.32、511.12、688.88、688.88元。'],
+  ['codexA','17:06','图片呢，活动形式呢？给我出一个批量采集方案；做完整理成md给我，我要让Claude接手。','写批量方案和交接文档。','BATCH_COLLECTION_PLAN.md和CLAUDE_HANDOFF.md。']]},
+ {n:'02', t:'Claude审核，重新设计', d:'11-13 17:23 至 18:01 · Claude', ev:[
+  ['claude','17:23','请你审核她的工作，她不一定做得对。可以用追问的方式拷打我，问清楚目的和实现形式，允许重新设计；接口数据获取我会让Codex去做。','读交接文档，一轮一轮追问。','找出满减是否算进显示价、规格链接、活动入口参数、压缩图和原图等口径问题。'],
+  ['claude','17:29','一天采3次就够；最好用88VIP账号；在服务器采集，写进我的阿里云，网页上看和下载；表结构我不认可，要从数据域、ER图、ODS到ADS重新梳理；问是不是只能靠图片识别，有没有JSON。','重新设计数据模型。','新的数据模型草案，旧的SQLite复制到MySQL方案作废。'],
+  ['claude','17:32','这个项目不要干扰简历项目，应该放在哪个文件夹？','建独立项目目录。','tmall-promo-monitor单独一个目录。'],
+  ['claude','17:35','使用者能审核，我会给朋友开权限；网站要是一个ToB的在线软件，管理员能配置采集内容。只有一个朋友用，我希望能管住她；Cookie登录可以，也留扫码。','把这些定为产品决策。','我是所有者，朋友是成员，我能停用她、看她的改动。'],
+  ['claude','17:41','开始确认；从第一性原理看这个方案还有要改的吗；按这个调整；初始化git。','对照目的检查方案，决定先验证再建库。','先做可行性验证，工单00交给Codex。']]},
+ {n:'03', t:'可行性验证和第一版演示', d:'11-13 18:02 至 19:30 · Codex和Claude交替', ev:[
+  ['codexA','18:02','执行工单00：只做可行性测试，不建表、不做网站。','列出还缺用户提供的东西。',''],
+  ['codexA','18:03','问API密钥现在是不是必须的；在聊天里发了服务器账号和密码，说不知道SSH是什么，让它帮我弄；给了10条商品链接；说「cookie可以长期用，我让你放你就放」。','配服务器，把Cookie和密钥加密存到服务器。','10条链接去重后9个商品。服务器密码和Cookie本页不收录。'],
+  ['codexA','18:37','问阿里百炼要申请什么，是不是用千问3.8 Flash；发了模型密钥；让它用已有的商品图测；要求交付md，我再让Claude指挥。','9张历史图分别用Flash和Max各识别一次，共18次。','Flash把「加量」识别成「买赠」、小字读错；Chromium还没装完，服务器上还没采过商品。'],
+  ['claude','18:44','从第一性原理出发，我得先给朋友看看能做到什么效果，别考虑太复杂，先做一个本地演示。','用真实样本做单文件演示和带图Excel。',''],
+  ['claude','18:54','发来「产品思维v9」：这个演示不像ToB的管理产品，交互不行，参考这个。','按对象和导航重做后台演示。','聚合页在上、核心对象展开、设置在底部。'],
+  ['codexA','19:30','继续工单00：装好Chromium，只开第8个商品，确认能看到登录状态和补贴后价。','在服务器上打开w008。','读到平台加补后579元起、优惠前639元；打开5次，没有验证页。']]},
+ {n:'04', t:'Claude接手：采集、网页、识图', d:'11-13 19:43 至 21:03 · Claude', ev:[
+  ['claude','19:43','Codex说做完了，你看一下。','核对它的结果。',''],
+  ['claude','19:46','你能不能直接做，别让Codex做了。','改为Claude直接写采集代码、操作服务器；找到首屏数据里带全部规格的价格。','w008一次拿到4个规格、2条优惠、14张原图，页面价和数据一致；收货地址等字段不保存。'],
+  ['claude','19:53','扩到9个商品。','批量采集。','43个规格、109张图，页面价逐个核对一致。'],
+  ['claude','20:07','挂上定时采集；部署网页，不加密码。','服务器每天0:30、12:00、20:30各采一轮，网页上线。',''],
+  ['claude','约20:10','网页上能不能自己加别的商品链接；那8个商品怎么还没出来；图片、添加商品、导出Excel也要做；加了商品后采集记录没更新。','网页改读服务器实时数据，加添加商品、导出带图Excel，修刷新。','外网导出43行、43张图；新加的商品会立刻采一次。'],
+  ['claude','约20:33','截图鬼塚虎：页面明明有优惠为什么说没有；只差尺码的规格为什么大量展示；点标题要跳到天猫商品页；接口没有优惠栏目吗，每次都要整页截图让人审核；图上的机制用轮播图交给我的大模型识别。','尺码合并成一行、标题和图片可跳转、每次采集存首屏截图、主图交给视觉模型。',''],
+  ['claude','约20:40','轮播图要能左右切换；截图淡斑小白瓶：这个又没有优惠，全部认真检查；轮播图只要第一张；梳理现在的问题、为什么出问题、改了什么。','逐个对照首屏截图查优惠。','原因是旧规则只认一种优惠分组，改成按分组标题识别，并以页面上的已享受、可再享两行为准。我一开始把原因说错了，后来更正。'],
+  ['claude','20:52','首屏截图别打码；把登录状态判断和类型下拉也修了，默认用Flash；优惠是不是用接口数据识别的；新增加拿大鹅。','取消打码，改默认模型，加商品。','Flash约0.0011元一张；清单变成11个商品。'],
+  ['claude','21:03','右上角显示「有氧」，提交到git。','改名并提交。','提交3e28970。']]},
+ {n:'05', t:'首页改成活动复盘', d:'11-13 21:06 至 21:23 · Claude', ev:[
+  ['claude','21:06','首页这个高聚合页很鸡肋，我看不到有价值的内容。想讨论一下监测的目的是什么，首页该展示什么。','指出首页展示的是系统状态，不是竞品状态；列出跟价、复盘、学玩法三种目的。',''],
+  ['claude','21:08','对，主要是复盘；开始做。中途卡住，换了模型，让它把剩下的部署完。','写复盘汇总：活动总览、价格和玩法日历、变动记录，加活动与分组设置和复盘Excel。','8项测试通过，已部署；只有一天的数据，算不出活动前价格。']]},
+ {n:'06', t:'半夜掉登录', d:'11-14 00:30 至 01:35 · Claude为主，Codex并行', ev:[
+  ['sys','00:30','定时采集：前4个商品正常，第5个页面显示未登录，第6个跳到淘宝登录页，整轮中断。','',''],
+  ['claude','01:05','上一次采集出现了登录问题，朋友会卡点看数据。第一要用飞书机器人通知我，第二要给出解决方案。随后发来飞书机器人地址。','查日志，确认Cookie已失效；接飞书通知、采集前20分钟登录检查、在终端更新Cookie的命令。','补发了中断通知，飞书返回成功；Cookie从导入到失效约6小时。'],
+  ['claude','01:11','贴了一份新Cookie，先更新再补采。','加密换上，补采0:30漏掉的商品。','w005到w007采到，w008又跳登录页；1分钟后再查已未登录。'],
+  ['claude','01:13','像是直接在服务器上登录被踢掉的感觉。','查服务器采集浏览器的特征。','HeadlessChrome、程序控制标记为是、Linux、机房IP；提出改在自己的电脑上采，不做伪装。'],
+  ['codexB','01:16','给我推荐几个淘宝的接口网站；ecom-scraper这个仓库能解决我现在的问题吗；还有ShoppingPlatImgCatcher。','按官网资料筛选接口服务，检查两个仓库的源码。','列出万邦、EveryInfra、大淘客、好单库、淘宝开放平台，都没有实测；两个仓库都不能直接解决掉登录。'],
+  ['claude','01:15','我有另一台家里天天开着的电脑，用它可以吗；是Windows，平时没人用，不装Claude，你写好步骤我来操作。','写家里电脑的采集程序和只能上传的受限通道。',''],
+  ['claude','约01:20','为什么之前能成功，0:30就不行？是因为之前是本地采的吗？','对照采集记录。','之前也在服务器上；推测是风控分数累积，没法证实。'],
+  ['claude','约01:22','我不信，你再测一次，我再给你一个Cookie。','设计对照试验：整轮只开一个浏览器、只放一次Cookie，记录被换掉的Cookie名字。','第1个成功，淘宝换掉了cookie2和_tb_token_；第2个弹滑块。停掉服务器上全部定时采集。'],
+  ['codexB','01:25','贴了一条repWd.json的抓包，问为什么会掉登录。','分析请求内容。','只有请求没有响应，不能把这条环境上报当成退出登录的原因。'],
+  ['claude','约01:27','先在我这台Mac上采，把0:30漏掉的补全；扫码登录好了。','在Mac上用专用Chrome补采。','第一次登录没带过来，还被误判成滑块；改在采集用的Chrome里扫码后，w008到w011全部成功。'],
+  ['claude','01:34','提交到git；还有没有别的解法，GitHub上有没有。','提交9fa4c5f；把反检测浏览器、直接调接口、官方或第三方数据、手机自动化四类方案讲了一遍。','建议继续用家里电脑，可选淘宝联盟接口兜底，不推荐伪装类方案。']]},
+ {n:'07', t:'白天又失败，交给Codex', d:'11-14 14:16 至 17:44 · Claude和Codex', ev:[
+  ['claude','14:16','在Mac上采一次今天的。','整轮采集，失败后查专用资料夹里的登录Cookie。','第1个商品跳登录页；会话Cookie都没了，长期Cookie还在；一次22秒后自动登回，改成等25秒再采，仍然停在登录页。'],
+  ['claude','约14:19','太容易被封控了。整理文档，看看现在卡在哪，交给Codex，让它不惜工作量彻底解决。','写工单02：时间线、浏览器特征、四个卡点、不能碰的线、五个可尝试方向、实验记录要求和验收标准。','附了一段可以直接贴给Codex的派工指令。'],
+  ['codexB','14:58','把工单02派给Codex：先读规则和相关代码，工单边界一条都不能越过，账号风险更高的方案先问我，不在服务器上访问淘宝。','读代码和文档，拆测试边界。',''],
+  ['codexB','15:05','确认测试边界：浏览器跨轮次复用、首次拦截立即停、每日频率限制、中断批次上传和通知。日常Chrome是否还在登录、有没有安全提醒，我答暂时不清楚。','按测试驱动写代码，派两路审查。','审查找出Windows控制台关闭会结束常驻进程、截图可能被误上传等问题，都已修复。'],
+  ['codexB','15:16','你干了什么？不是让你调整Windows，是先让你完成稳定的获取。','承认先做配套、后做核心验证的顺序错了。','提交7132c09：常驻Chrome、每时段只试一次、拦截即停、断网重传、通知；离线测试56项通过，真实淘宝打开0次。'],
+  ['codexB','17:44','先把整个项目从一开始的全部对话总结一下，做成一个HTML展示。','读两段Codex会话和工作记录。','project-conversation-recap-20261114.html。']]},
+ {n:'08', t:'整理完整过程', d:'11-14 21:56 · Claude', ev:[
+  ['claude','21:56','把Codex的会话记录和这里的结合起来，整理成完整的AI交互过程，按顺序，讲清楚背景、我的原因假设、最后找到的解决方案，做成HTML，要有会话明细，也要有我的讲述逻辑。','提取两边会话里的全部用户消息，按北京时间合并，对照工作记录和提交核实结果。','这一页的第一版。'],
+  ['codexA','22:02','让Codex把最早那段会话按时间戳整理成我和它的对话，呈现整个需求的表达过程。','导出完整对话和需求对话。','docs/conversation/下的几份记录。']]},
+ {n:'09', t:'换成Chrome扩展，在真实浏览器里采', d:'11-14 22:05 至 22:33 · Claude', ev:[
+  ['claude','22:05','Codex那边还没解决Cookie，你想办法解决。到底为什么不能长期登录？能不能用反爬浏览器，还是有别的路？','解释两层登录：会话凭证很短，过期后靠长期凭证自动登回去，这一步要过风控；我们一直让程序控制的浏览器拿着登录，所以每次重新确认时被拦。不推荐反爬浏览器，推荐在真实Chrome里装扩展。','列了淘宝联盟接口、第三方数据、二维码发飞书三条备选。'],
+  ['claude','22:09','先做扩展方案；以后还是希望部署到服务器或Windows电脑自动跑，还要能调整商品，按本店铺挑竞品店铺和商品，做店铺和层级管理。','写扩展（定时、读页面、截图、签名上传）和服务器接收接口；把解析逻辑抽成公共函数，新增接收测试。','扩展从服务器读清单，网页上改商品下一轮生效；层级管理等采集稳定后再做。'],
+  ['claude','约22:12','做完以后，如果可以就先把全部商品今天采一遍，更新数据。','部署服务器，生成签名密钥，直接写进本机扩展配置。','不带签名返回403，带签名读到11个商品，重放被拒。'],
+  ['claude','22:18','装好试采了。','核对服务器上收到的w001。','登录状态采到，5个规格、3条页面优惠、15张原图，页面价对得上；首屏截图缺权限没拿到，补上权限。'],
+  ['claude','22:25','采完了（第一次整轮）。','逐个核对标题和价格。','前10个都是登录状态、有截图，但第2到第10个存的是上一个商品的页面，整批删掉；扩展和服务器都加了商品编号核对。'],
+  ['claude','约22:30','第11个让我重新登录，我登录了。','等这一轮结束后核对。',''],
+  ['claude','22:33','采完了。第11个需要重新登录，我登录了，不确定是什么情况。','核对11个商品，下载加拿大鹅首屏截图，对比双11期间的价格和优惠。','11个全部在登录状态下采到，编号一致；这一轮加拿大鹅14秒采完，判断扫码发生在上一轮。多个OLAY商品降17元（多了平台17元红包），大红瓶面霜从356到249；修了红包倒计时误报和优惠读早了两处。']]},
+ {n:'10', t:'下一阶段：品牌和竞品店铺', d:'11-14 22:36 至 22:55 · Claude', ev:[
+  ['claude','22:36','给我服务器连接。有氧负责3M这些品牌，可以选关注的店铺，再到店铺的商品，也可以按双11这样的活动期监控。先梳理业务动作，再对数据库和服务器页面做demo，先设计再动手。','给出网页地址和SSH命令；梳理8个业务动作，提了7个问题。',''],
+  ['claude','22:41','Q1可以；Q2按推荐；Q3删掉品类；Q4先不采本品；Q5按推荐，但以后店铺和热销也要攻克；Q6按推荐；Q7确认。','按OOUX方法列核心对象和归属规则。','新增品牌、竞品店铺、关注店铺、品牌负责人，商品清单改成品牌×商品。'],
+  ['claude','约22:45','对象、属性状态操作、关联和页面、数据库表设计，都按推荐。','逐步写进设计文档，出MySQL表结构；做demo放在单独地址，正式网页不动。','brand-demo.html：品牌切换、竞品店铺、店铺详情、品牌管理、按品牌筛选，在浏览器里走通了主要流程。'],
+  ['claude','22:55','在刚刚的会话HTML上更新到目前的记录。','补上之后的两个阶段，更新假设、方案、现状和复盘。','就是这一页现在的版本。']]}
+];
+const WHO = {codexA:'Codex · 起步', codexB:'Codex · 稳定性', claude:'Claude', sys:'系统事件'};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VC = {no:'v-no', part:'v-part', yes:'v-yes', open:'v-open'};
+document.getElementById('hyps').innerHTML = HYPS.map((h, i) => `<article class="hyp"><div class="n">${String(i+1).padStart(2,'0')}</div><div>
+  <div class="hyp-h"><h3>${esc(h.t)}</h3><span class="verdict ${VC[h.v]}">${h.vt}</span></div>
+  <dl><dt>谁提的</dt><dd>${esc(h.who)}，${esc(h.when)}</dd><dt>怎么验证</dt><dd>${esc(h.how)}</dd><dt>看到什么</dt><dd>${esc(h.got)}</dd></dl></div></article>`).join('');
+const SC = {done:'s-done', code:'s-code', idea:'s-idea'};
+document.getElementById('sols').innerHTML = SOLS.map(s => `<article class="sol"><span class="state ${SC[s.s]}">${s.st}</span><h3>${esc(s.t)}</h3><p>${esc(s.p)}</p></article>`).join('');
+const day = n => +n >= 6 ? '11-14' : '11-13';
+const root = document.getElementById('events');
+root.innerHTML = P.map(p => `<section class="phase"><div class="phase-h"><b>${p.n}</b><h3>${esc(p.t)}</h3><small>${esc(p.d)}</small></div>${p.ev.map(([w, t, say, did, got]) =>
+  `<article class="ev ${w==='sys'?'sysev':''}" data-w="${w}" data-s="${esc((say+did+got).toLowerCase())}"><div class="ev-t">${esc(t)}<small>${day(p.n)}</small></div><div class="ev-b">
+    <span class="who ${w}">${WHO[w]}</span><p class="say">${esc(say)}</p>${did?`<p class="did">${esc(did)}</p>`:''}${got?`<p class="got">${esc(got)}</p>`:''}</div></article>`).join('')}</section>`).join('');
+let F = 'all';
+const evs = [...root.querySelectorAll('.ev')], q = document.getElementById('q');
+function apply(){
+  const k = q.value.trim().toLowerCase(); let n = 0;
+  evs.forEach(e => { const ok = (F === 'all' || e.dataset.w === F) && (!k || e.dataset.s.includes(k)); e.hidden = !ok; if (ok) n++; });
+  root.querySelectorAll('.phase').forEach(s => s.hidden = ![...s.querySelectorAll('.ev')].some(e => !e.hidden));
+  document.getElementById('count').textContent = `显示 ${n} 条，共 ${evs.length} 条`;
+  document.getElementById('empty').hidden = n !== 0;
+}
+document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
+  F = b.dataset.f; document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); apply(); }));
+q.addEventListener('input', apply); apply();
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function show(id, push){
+  tabs.forEach(t => { const on = t.getAttribute('aria-controls') === id; t.setAttribute('aria-selected', String(on)); document.getElementById(t.getAttribute('aria-controls')).hidden = !on; });
+  if (push) history.replaceState(null, '', '#' + id);
+}
+tabs.forEach(t => t.addEventListener('click', () => { show(t.getAttribute('aria-controls'), true); window.scrollTo({top: document.querySelector('.hero').offsetHeight - 20}); }));
+tabs.forEach((t, i) => t.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); n.click(); } }));
+if (location.hash === '#log') show('log');
+document.getElementById('theme').addEventListener('click', () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+});
+</script>
+</body>
+</html>

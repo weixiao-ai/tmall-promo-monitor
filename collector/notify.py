@@ -106,7 +106,11 @@ def batch_message(b, names):
         if skipped:
             lines.append(f"没采的 {len(skipped)} 个：" + '、'.join(name(w) for w in skipped))
         home = b.get('source') == 'home'
-        if b['stopped'] in ('login_required', 'login_unconfirmed'):
+        if b.get('source') == 'chrome_extension':
+            lines.append('需要处理：在装了采集扩展的Chrome里打开淘宝，确认还是88VIP账号登录（需要就扫码）；'
+                         + ('弹出的验证由本人完成，程序不会处理；' if b['stopped'] == 'verification_required' else '')
+                         + '处理好后点扩展面板里的「现在采一轮」补采。')
+        elif b['stopped'] in ('login_required', 'login_unconfirmed'):
             lines.append('需要处理：在家里电脑上双击2-login.bat，用88VIP账号扫码，之后保持专用Chrome打开。'
                          '确认成功后等待下一计划时段；本轮不自动重试。' if home
                          else '需要处理：用88VIP账号重新登录淘宝，更新服务器上的Cookie，然后补采这一轮。')

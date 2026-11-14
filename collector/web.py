@@ -13,6 +13,7 @@ import csv
 import io
 import json
 import re
+import subprocess
 import threading
 import time
 from datetime import datetime, timezone
@@ -20,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
+from collector import ingest
 from collector.recap import recap
 from collector.run import read_watchlist
 
@@ -34,6 +36,39 @@ META = Path('results/state/meta.json')
 MAX_PRODUCTS = 100
 LOCK = threading.Lock()
 _cache = {'at': 0, 'key': None, 'state': None}
+
+
+INGEST_KEY = Path('/root/.config/tmall-feasibility/ingest-key')
+INGEST_MAX = 8 * 1024 * 1024
+_seen_sigs = set()
+
+
+def active_rows():
+    paused = paused_ids()
+    return [r for r in read_watchlist(WATCHLIST) if r['watch_id'] not in paused]
+
+
+def after_ingest(run_id):
+    _cache['key'] = None
+    subprocess.Popen(['bash', 'collector/after-upload.sh', run_id], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def ingest_service():
+    from collector.run import archive_image
+    return ingest.Ingest(Path('results'), active_rows, archive=archive_image, after=after_ingest)
+
+
+def ingest_check(handler, method, path, body):
+    """扩展请求的签名校验；密钥文件不存在时整个接口不可用。"""
+    try:
+        key = bytes.fromhex(INGEST_KEY.read_text().strip())
+    except (OSError, ValueError):
+        raise PermissionError('ingest_not_configured')
+    with LOCK:
+        if len(_seen_sigs) > 5000:
+            _seen_sigs.clear()
+        ingest.verify(key, {k: handler.headers.get(k) for k in ('X-Ts', 'X-Sig')}, method, path, body, seen=_seen_sigs)
 
 
 def paused_ids():
@@ -122,8 +157,18 @@ def collapse_changes(rows):
     return out
 
 
+COUNTDOWN = re.compile(r'(.+?)\s*\d{1,2}:\d{2}(?::\d{2})?')
+
+
+def real_promos(promos):
+    """去掉「17元红包21:38」这类带倒计时的重复条目（11-14晚之前采的数据里还有），倒计时每次都变，会被当成优惠增减。"""
+    texts = {p['text'] for p in promos}
+    return [p for p in promos if not ((m := COUNTDOWN.fullmatch(p['text'])) and m.group(1) in texts)]
+
+
 def offers_of(promos):
     """页面优惠展示：横幅里的标题已经出现在页面优惠行里就不重复；活动行（如送淘金币）记为可参加。"""
+    promos = real_promos(promos)
     texts = [p['text'] for p in promos]
     out = []
     for p in promos:
@@ -169,7 +214,7 @@ def changes_between(prev, cur, names):
         out.append({'sku': names.get(sid) or sid, 'kind': '这次没看到的规格', 'before': names.get(sid) or sid, 'after': '—', 'diff': None})
     # 两次采集用的优惠识别规则不同（旧版会漏），优惠增减不可比，跳过
     same_parser = parser_version(a) == parser_version(b)
-    ta, tb = ({p['text'] for p in a['promos']}, {p['text'] for p in b['promos']}) if same_parser else (set(), set())
+    ta, tb = ({p['text'] for p in real_promos(a['promos'])}, {p['text'] for p in real_promos(b['promos'])}) if same_parser else (set(), set())
     for t in sorted(tb - ta):
         out.append({'sku': '全部规格', 'kind': '新出现的优惠', 'before': '—', 'after': t, 'diff': None})
     for t in sorted(ta - tb):
@@ -647,12 +692,18 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/export.xlsx':
                 return self.send(200, export_xlsx(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                                  {'Content-Disposition': "attachment; filename*=UTF-8''%E7%AB%9E%E5%93%81%E7%9B%91%E6%B5%8B.xlsx"})
+            if path == '/api/ingest/watchlist':
+                ingest_check(self, 'GET', path, b'')
+                return self.send(200, {'rows': ingest_service().watchlist(), 'server_time': time.time()},
+                                 extra={'Cache-Control': 'no-store'})
             if path == '/api/recap.xlsx':
                 q = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
                 return self.send(200, export_recap(q.get('c', ['all'])[0], q['g'][0] if 'g' in q else None),
                                  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                                  {'Content-Disposition': "attachment; filename*=UTF-8''%E6%B4%BB%E5%8A%A8%E5%A4%8D%E7%9B%98.xlsx"})
             self.send(404, {'error': 'not_found'})
+        except PermissionError as exc:
+            self.send(403, {'error': str(exc)[:40]})
         except Exception as exc:
             self.send(500, {'error': type(exc).__name__})
 
@@ -660,6 +711,19 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         try:
             size = int(self.headers.get('Content-Length') or 0)
+            if path.startswith('/api/ingest/'):  # Chrome扩展上传：先验签名再解析
+                if size > INGEST_MAX:
+                    return self.send(413, {'error': 'too_large'})
+                raw = self.rfile.read(size)
+                ingest_check(self, 'POST', path, raw)
+                payload = json.loads(raw or b'{}')
+                if path == '/api/ingest/item':
+                    out = ingest_service().item(payload)
+                    _cache['key'] = None
+                    return self.send(200, out)
+                if path == '/api/ingest/finish':
+                    return self.send(200, ingest_service().finish(payload))
+                return self.send(404, {'error': 'not_found'})
             if size > 20000:
                 return self.send(413, {'error': 'too_large'})
             body = json.loads(self.rfile.read(size) or b'{}')
@@ -677,6 +741,8 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 return self.send(200, {'paused': toggle(m.group(1))})
             self.send(404, {'error': 'not_found'})
+        except PermissionError as exc:
+            self.send(403, {'error': str(exc)[:40]})
         except ValueError as exc:
             self.send(400, {'error': str(exc)[:40]})
         except Exception as exc:
