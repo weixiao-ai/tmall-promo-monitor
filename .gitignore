@@ -27,3 +27,6 @@ chrome-profile/
 logs/
 data/full/
 data/images/
+data/runtime/
+data/home-state.json
+data/uploaded/

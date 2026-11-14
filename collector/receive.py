@@ -45,12 +45,16 @@ def missing():
     print('\n'.join(s for s in shas if not image_exists(s)))
 
 
+def after_upload(run_id):
+    if 'RECEIVE_ROOT' not in os.environ:
+        subprocess.Popen(['bash', 'collector/after-upload.sh', run_id], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
 def upload(run_id):
     if not RUN_RE.fullmatch(run_id):
         raise SystemExit('bad_run_id')
     dest = ROOT / 'full' / run_id
-    if dest.exists():
-        raise SystemExit('run_exists')
     data = sys.stdin.buffer.read(MAX_TOTAL + 1)
     if len(data) > MAX_TOTAL:
         raise SystemExit('too_large')
@@ -81,6 +85,16 @@ def upload(run_id):
                 out.write_bytes(body)
         if not (tmp / 'batch.json').exists():
             raise SystemExit('batch_json_missing')
+        if dest.exists():
+            # 上传成功但SSH回复丢失时允许重传；任何记录差异都拒绝，绝不覆盖历史。
+            incoming = {p.relative_to(tmp).as_posix(): p.read_bytes() for p in tmp.rglob('*') if p.is_file()}
+            existing = {p.relative_to(dest).as_posix(): p.read_bytes() for p in dest.rglob('*') if p.is_file()}
+            if incoming != existing:
+                raise SystemExit('run_conflict')
+            shutil.rmtree(tmp)
+            print(json.dumps({'received': run_id, 'already_received': True}))
+            after_upload(run_id)
+            return
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)  # 被拒绝的包不留半截文件
         raise
@@ -89,11 +103,10 @@ def upload(run_id):
         if not p.exists():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(body)
+    dest.parent.mkdir(parents=True, exist_ok=True)
     tmp.rename(dest)  # 整批一次放进去，网页不会读到一半的结果
     print(json.dumps({'received': run_id, 'files': sum(1 for _ in dest.rglob('*') if _.is_file()), 'images': len(images)}))
-    if 'RECEIVE_ROOT' not in os.environ:  # 采完识别主图、没采全发飞书，在后台跑，不让家里电脑等
-        subprocess.Popen(['bash', 'collector/after-upload.sh'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
+    after_upload(run_id)
 
 
 def main():

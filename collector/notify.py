@@ -25,7 +25,8 @@ STATE = Path('results/state/notify.json')
 FULL = Path('results/full')
 SITE = 'http://8.159.157.142/monitor/'
 BJ = timezone(timedelta(hours=8))
-REASON = {'login_required': '淘宝登录失效（页面跳到了登录页）', 'verification_required': '淘宝弹出了滑块或验证页面'}
+REASON = {'login_required': '需要本人重新登录淘宝', 'verification_required': '淘宝弹出了滑块或验证页面',
+          'login_unconfirmed': '无法确认账号仍在登录状态', 'browser_error': '浏览器异常，已保守停止后续开页'}
 
 
 def bj(iso=None):
@@ -105,11 +106,13 @@ def batch_message(b, names):
         if skipped:
             lines.append(f"没采的 {len(skipped)} 个：" + '、'.join(name(w) for w in skipped))
         home = b.get('source') == 'home'
-        if b['stopped'] == 'login_required':
-            lines.append('需要处理：在家里电脑上双击2-login.bat，用88VIP账号扫码登录，再双击3-run-now.bat补采。' if home
+        if b['stopped'] in ('login_required', 'login_unconfirmed'):
+            lines.append('需要处理：在家里电脑上双击2-login.bat，用88VIP账号扫码，之后保持专用Chrome打开。'
+                         '确认成功后等待下一计划时段；本轮不自动重试。' if home
                          else '需要处理：用88VIP账号重新登录淘宝，更新服务器上的Cookie，然后补采这一轮。')
         else:
-            lines.append('需要处理：在家里电脑上用专用Chrome打开淘宝商品页，自己完成验证后再补采。程序不会自动过验证。' if home
+            lines.append('采集已暂停，后续定时任务不会继续开淘宝页面。请到家里电脑由本人检查专用Chrome；'
+                         '处理后通过2-login.bat确认登录，等待下一计划时段。程序不会自动过验证。' if home
                          else '需要处理：先在自己电脑上打开淘宝看是否要验证，程序不会自动过验证，处理好后补采。')
     for p in failed:
         if p['status'] != b.get('stopped'):
@@ -117,8 +120,10 @@ def batch_message(b, names):
     return lines
 
 
-def notify_batch():
-    done = sorted(d for d in FULL.iterdir() if (d / 'batch.json').exists())
+def notify_batch(run_id=None):
+    if run_id is not None and not re.fullmatch(r'\d{8}T\d{6}Z', run_id):
+        raise ValueError('invalid_run_id')
+    done = ([FULL / run_id] if run_id else sorted(d for d in FULL.iterdir() if (d / 'batch.json').exists()))
     if not done:
         return
     d = done[-1]
@@ -163,6 +168,9 @@ def notify_watchdog():
     now = datetime.now(timezone.utc)
     recent = [d for d in FULL.iterdir() if d.is_dir() and re.fullmatch(r'\d{8}T\d{6}Z', d.name)
               and (now - datetime.strptime(d.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=timezone.utc)).total_seconds() < 50 * 60]
+    # 仅登录事件没有商品采集，不能用来压掉漏采通知。
+    recent = [d for d in recent if (d / 'batch.json').is_file()
+              and json.loads((d / 'batch.json').read_text()).get('purpose') != 'login']
     print(json.dumps({'watchdog': [d.name for d in recent]}), flush=True)
     if recent:
         return
@@ -175,6 +183,7 @@ def notify_watchdog():
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('mode', choices=['set-webhook', 'test', 'batch', 'check', 'watchdog'])
+    p.add_argument('--run-id', help='通知指定的已上传批次，支持断网后的乱序补传')
     p.add_argument('--watchlist', default='data/feasibility/watchlist.csv')
     p.add_argument('--cookie-file', default='/root/.config/tmall-feasibility/taobao-cookies.enc')
     p.add_argument('--executable', default='/opt/tmall-promo-monitor/feasibility/browsers/chromium-1254/chrome-linux64/chrome')
@@ -191,7 +200,7 @@ def main():
     elif a.mode == 'test':
         send('天猫竞品监测：通知测试', [f'发送时间：{bj()}（北京时间）', '以后采集中断、采集前登录检查没通过，都会发到这个群。'])
     elif a.mode == 'batch':
-        notify_batch()
+        notify_batch(a.run_id)
     elif a.mode == 'watchdog':
         notify_watchdog()
     else:

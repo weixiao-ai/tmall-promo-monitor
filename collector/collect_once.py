@@ -150,6 +150,28 @@ MASK_JS = r"""(nicks) => {
 }"""
 
 
+def verification_gate(page):
+    """明确的挑战组件或提示；普通登录页上的“获取验证码”不算挑战。"""
+    for frame in page.frames:
+        for selector in ('#nocaptcha', '.nc-container', 'iframe[src*="captcha"]', 'iframe[src*="punish"]'):
+            nodes = frame.locator(selector)
+            for i in range(min(nodes.count(), 10)):
+                if nodes.nth(i).is_visible():
+                    return True
+    return visible_text(page, re.compile(r'请拖动.*滑块|拖动滑块|滑动验证|请完成.*验证|访问验证|验证失败|请输入验证码|安全验证')) is not None
+
+
+def page_gate(page):
+    host = urlsplit(page.url).hostname or ''
+    if host.startswith(('login.', 'passport.')) and host.endswith(('.taobao.com', '.tmall.com')):
+        return 'login_required'
+    if verification_gate(page):
+        return 'verification_required'
+    if visible_text(page, LOGIN) is not None:
+        return 'login_required'
+    return None
+
+
 def first_screen(page, nicks, dest):
     """首屏截图（主图、价格、优惠区），按用户要求不打码，存JPEG。"""
     try:
@@ -169,7 +191,6 @@ def collect(row, cookies, nicks, args, dest, run_id, ctx=None):
     ctx为空时（服务器）每个商品新开一个浏览器并注入Cookie；
     家用电脑传入整轮共用、已经登录的Chrome，每个商品开一个新标签页，不注入Cookie。
     """
-    from playwright.sync_api import sync_playwright
     dest.mkdir(parents=True)
     rec = {'run_id': run_id, 'watch_id': row['watch_id'], 'product_id': row['product_id'],
            'source_url_sha256': hashlib.sha256(row['source_url'].encode()).hexdigest(),
@@ -178,6 +199,18 @@ def collect(row, cookies, nicks, args, dest, run_id, ctx=None):
     t0 = time.monotonic()
 
     def visit(page):
+        navigation_gate = None
+
+        def on_navigation(frame):
+            nonlocal navigation_gate
+            if frame == page.main_frame:
+                host = urlsplit(frame.url).hostname or ''
+                if host.startswith(('login.', 'passport.')) and host.endswith(('.taobao.com', '.tmall.com')):
+                    navigation_gate = 'login_required'
+
+        def gate_now():
+            return navigation_gate or page_gate(page)
+
         def on_response(resp):
             if '/h5/mtop.taobao.detail.getdesc/' in resp.url:
                 try:
@@ -186,24 +219,27 @@ def collect(row, cookies, nicks, args, dest, run_id, ctx=None):
                     desc['error'] = type(exc).__name__
 
         page.on('response', on_response)
+        page.on('framenavigated', on_navigation)
         page.goto(row['source_url'], wait_until='domcontentloaded', timeout=30000)
         res, gate = None, None
         while time.monotonic() - t0 < 25:
-            page.wait_for_timeout(500)
-            # 先看是不是跳到了登录页：登录页上有「获取验证码」，先查验证会把它误判成滑块
-            if (urlsplit(page.url).hostname or '').startswith(('login.', 'passport.')):
-                gate = 'login_required'
+            gate = gate_now()
+            if gate:
                 break
-            if visible_text(page, VERIFY) is not None:
-                gate = 'verification_required'
-                break
-            res = page.evaluate(DATA_JS)
+            try:
+                res = page.evaluate(DATA_JS)
+            except Exception:
+                res = None  # 页面正在跳转，下一圈再读
             if res:
                 break
+            page.wait_for_timeout(500)
         # 页头（昵称、登录提示）比商品数据加载得晚：最多再等8秒，看到昵称或登录提示再下结论
         body, login = '', 'unknown'
         deadline = time.monotonic() + 8
         while not gate:
+            gate = gate_now()
+            if gate:
+                break
             body = page.locator('body').inner_text(timeout=5000)
             if any(n in body[:1600] for n in nicks):
                 login = 'page_shows_logged_in'
@@ -217,15 +253,26 @@ def collect(row, cookies, nicks, args, dest, run_id, ctx=None):
         rec['login_state'] = login
         if login == 'not_logged_in' and not gate:
             gate = 'login_required'  # 页面能打开但显示未登录：价格不是88VIP视角，不入库
+        if login == 'unknown' and not gate:
+            gate = 'login_unconfirmed'  # 无法确认登录的价格不能作为会员观察入库。
         if gate or not res:
             rec['status'] = gate or 'data_not_found'
         else:
             rec['observed_at'] = utc()
-            rec['screenshot'] = first_screen(page, nicks, dest)
             page.mouse.wheel(0, 5000)  # 详情图在往下滚动后才加载
             deadline = time.monotonic() + 15
             while 'text' not in desc and 'error' not in desc and time.monotonic() < deadline:
+                gate = gate_now()
+                if gate:
+                    rec['status'] = gate
+                    rec.pop('observed_at', None)
+                    return
                 page.wait_for_timeout(500)
+            gate = gate_now()
+            if gate:
+                rec['status'] = gate
+                rec.pop('observed_at', None)
+                return
             obs = parse(res, desc.get('text'), args.detail_limit)
             extra = (obs['page_price'].get('extra_price') or {})
             label = extra.get('label') or ''
@@ -252,6 +299,24 @@ def collect(row, cookies, nicks, args, dest, run_id, ctx=None):
                         obs['promos'].append(pr)
                         have[text] = pr
                     pr['state'] = state
+            gate = gate_now()
+            if gate:
+                rec['status'] = gate
+                rec.pop('observed_at', None)
+                return
+            rec['screenshot'] = first_screen(page, nicks, dest)
+            try:
+                gate = gate_now()
+            except Exception:
+                (dest / 'first-screen.jpg').unlink(missing_ok=True)
+                rec.pop('screenshot', None)
+                raise
+            if gate:
+                (dest / 'first-screen.jpg').unlink(missing_ok=True)
+                rec.pop('screenshot', None)
+                rec.pop('observed_at', None)
+                rec['status'] = gate
+                return
             rec['observation'] = obs
             rec['status'] = 'collected'
 
@@ -262,6 +327,7 @@ def collect(row, cookies, nicks, args, dest, run_id, ctx=None):
         finally:
             page.close()
     else:
+        from playwright.sync_api import sync_playwright
         profile = Path('/dev/shm') / ('tmall-collect-' + run_id + '-' + row['watch_id'])
         profile.mkdir(mode=0o700)
         with sync_playwright() as pw:
