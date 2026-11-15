@@ -148,12 +148,12 @@ footer p{margin:0 0 6px}
 
 <main class="wrap">
 <div class="hero">
-  <div class="eyebrow">2026-11-13 16:27 至 11-14 22:55 · 北京时间</div>
+  <div class="eyebrow">2026-11-13 16:27 至 11-15 02:55 · 北京时间</div>
   <h1>想看竞品的主图和玩法，<br>卡在淘宝登录上，最后靠真实浏览器解开</h1>
   <p class="lede">这一页把两天里我和两个AI的全部交互按时间排在一起：Codex负责起步和最后的登录稳定性，Claude负责中间的设计和实施。「讲述逻辑」按背景、我对原因的假设、找到的解决方案来讲，最后是下一阶段的方向；「会话明细」是逐条的原始过程。</p>
   <div class="facts">
     <div class="fact"><b>3段</b><span>会话：Codex起步、Claude实施、Codex稳定性</span></div>
-    <div class="fact"><b>约30小时</b><span>从第一句话到最近一次更新</span></div>
+    <div class="fact"><b>约34小时</b><span>从第一句话到最近一次更新</span></div>
     <div class="fact"><b>11个</b><span>监测中的天猫商品</span></div>
     <div class="fact"><b>10个</b><span>先后提出的原因假设</span></div>
   </div>
@@ -209,12 +209,13 @@ footer p{margin:0 0 6px}
   <div class="status-box">
     <div class="card"><h3>现在能确定的</h3><ul>
       <li>在我平时用的Chrome里装扩展能采到：11-14晚一整轮11个商品全部在登录状态下采到，截图齐全。</li>
+      <li>扩展第一次自己按时间采集：11-15 0:30那一轮11个商品全部采全，没有遇到登录页或验证页，加拿大鹅这次也不用重新登录。</li>
       <li>服务器加程序浏览器这条路走不通：对照试验第2个商品就弹滑块。</li>
       <li>淘宝确实会在访问中换发登录凭证，复制Cookie的做法天然不稳。</li>
       <li>出了问题能第一时间知道，并且不会带着错误的登录状态继续采。</li>
     </ul></div>
     <div class="card"><h3>还没有证明的</h3><ul>
-      <li>扩展能不能连续几天每天三轮都不用重新登录。第一次定时采集是11-15 0:30。</li>
+      <li>扩展能不能连续几天每天三轮都不用重新登录。目前只看了11-15 0:30这一轮定时采集。</li>
       <li>加拿大鹅要求登录，是这个奢品商品自己的规则，还是那一刻会话恰好到期。</li>
       <li>官方或第三方接口能不能拿到88VIP价格和页面玩法，没有实测。</li>
     </ul></div>
@@ -285,7 +286,7 @@ footer p{margin:0 0 6px}
 
 <footer>
   <p>来源：Codex会话记录（本机<code>~/.codex/sessions</code>，11月13日和14日共两段，其中派生的审查会话只取用户消息）、本次Claude会话记录、<code>WORKLOG.md</code>、<code>docs/tickets/02-login-stability.md</code>、<code>docs/tickets/02-experiments.csv</code>、Codex整理的<code>project-conversation-recap-20261114.html</code>。</p>
-  <p>提交：3e28970（服务器采集、网页、主图识别），9fa4c5f（复盘首页、飞书通知、改家里电脑采集），7132c09（分支fix/login-stability，常驻Chrome与拦截即停，离线测试56项通过）。Chrome扩展、接收接口和品牌层级demo截至最近一次更新还没有提交。</p>
+  <p>提交：3e28970（服务器采集、网页、主图识别），9fa4c5f（复盘首页、飞书通知、改家里电脑采集），7132c09（分支fix/login-stability，常驻Chrome与拦截即停，离线测试56项通过）。26f15ac（同一分支，Chrome扩展、签名接收接口、品牌层级设计和demo、这一页和Codex导出的对话记录）。都只在本地，没有推送，也没有合并到main。</p>
   <p>设计和说明：<code>docs/extension-setup.md</code>（扩展安装使用）、<code>docs/pm-20261114-brand-shop-structure.md</code>（品牌和竞品店铺结构设计）。整理这一页时没有访问淘宝，也没有改动服务器。</p>
 </footer>
 </main>
@@ -381,7 +382,12 @@ const P = [
   ['claude','22:36','给我服务器连接。有氧负责3M这些品牌，可以选关注的店铺，再到店铺的商品，也可以按双11这样的活动期监控。先梳理业务动作，再对数据库和服务器页面做demo，先设计再动手。','给出网页地址和SSH命令；梳理8个业务动作，提了7个问题。',''],
   ['claude','22:41','Q1可以；Q2按推荐；Q3删掉品类；Q4先不采本品；Q5按推荐，但以后店铺和热销也要攻克；Q6按推荐；Q7确认。','按OOUX方法列核心对象和归属规则。','新增品牌、竞品店铺、关注店铺、品牌负责人，商品清单改成品牌×商品。'],
   ['claude','约22:45','对象、属性状态操作、关联和页面、数据库表设计，都按推荐。','逐步写进设计文档，出MySQL表结构；做demo放在单独地址，正式网页不动。','brand-demo.html：品牌切换、竞品店铺、店铺详情、品牌管理、按品牌筛选，在浏览器里走通了主要流程。'],
-  ['claude','22:55','在刚刚的会话HTML上更新到目前的记录。','补上之后的两个阶段，更新假设、方案、现状和复盘。','就是这一页现在的版本。']]}
+  ['claude','22:55','在刚刚的会话HTML上更新到目前的记录。','补上之后的两个阶段，更新假设、方案、现状和复盘。','这一页的第二版。']]},
+ {n:'11', t:'收尾：提交和第一次定时采集', d:'11-14 23:15 至 11-15 02:55 · Claude', ev:[
+  ['claude','23:15','现在这个Chrome浏览器这些，更新进去了吗？','核对本机扩展文件夹和服务器的版本。','本机扩展文件夹和服务器都已经是0.1.3，Chrome要在扩展页点一下刷新才会读新代码；0.1.3改成等页面加载完再读优惠行。'],
+  ['claude','23:18','我的意思是，要把我在这里的最新改动也加进来。','检查没有密钥混进去，跑全部测试，然后提交。','提交26f15ac：扩展、接收接口、品牌层级设计和demo、这一页、Codex导出的对话记录。本机的签名密钥、Chrome登录资料夹没有进提交。'],
+  ['sys','00:30','扩展第一次自己按时间采集，不用人在电脑前。','','11个商品全部采全，全程是登录状态，没有遇到登录页或验证页，加拿大鹅也不用重新登录。','11-15'],
+  ['claude','02:55','Claude本机的会话更新了吗？','把22:55之后的记录补进这一页。','这一页现在的版本。','11-15']]}
 ];
 const WHO = {codexA:'Codex · 起步', codexB:'Codex · 稳定性', claude:'Claude', sys:'系统事件'};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -391,10 +397,10 @@ document.getElementById('hyps').innerHTML = HYPS.map((h, i) => `<article class="
   <dl><dt>谁提的</dt><dd>${esc(h.who)}，${esc(h.when)}</dd><dt>怎么验证</dt><dd>${esc(h.how)}</dd><dt>看到什么</dt><dd>${esc(h.got)}</dd></dl></div></article>`).join('');
 const SC = {done:'s-done', code:'s-code', idea:'s-idea'};
 document.getElementById('sols').innerHTML = SOLS.map(s => `<article class="sol"><span class="state ${SC[s.s]}">${s.st}</span><h3>${esc(s.t)}</h3><p>${esc(s.p)}</p></article>`).join('');
-const day = n => +n >= 6 ? '11-14' : '11-13';
+const day = n => +n >= 6 ? '11-14' : '11-13';  // 事件数组第6项可以单独指定日期
 const root = document.getElementById('events');
-root.innerHTML = P.map(p => `<section class="phase"><div class="phase-h"><b>${p.n}</b><h3>${esc(p.t)}</h3><small>${esc(p.d)}</small></div>${p.ev.map(([w, t, say, did, got]) =>
-  `<article class="ev ${w==='sys'?'sysev':''}" data-w="${w}" data-s="${esc((say+did+got).toLowerCase())}"><div class="ev-t">${esc(t)}<small>${day(p.n)}</small></div><div class="ev-b">
+root.innerHTML = P.map(p => `<section class="phase"><div class="phase-h"><b>${p.n}</b><h3>${esc(p.t)}</h3><small>${esc(p.d)}</small></div>${p.ev.map(([w, t, say, did, got, dd]) =>
+  `<article class="ev ${w==='sys'?'sysev':''}" data-w="${w}" data-s="${esc((say+did+got).toLowerCase())}"><div class="ev-t">${esc(t)}<small>${dd || day(p.n)}</small></div><div class="ev-b">
     <span class="who ${w}">${WHO[w]}</span><p class="say">${esc(say)}</p>${did?`<p class="did">${esc(did)}</p>`:''}${got?`<p class="got">${esc(got)}</p>`:''}</div></article>`).join('')}</section>`).join('');
 let F = 'all';
 const evs = [...root.querySelectorAll('.ev')], q = document.getElementById('q');

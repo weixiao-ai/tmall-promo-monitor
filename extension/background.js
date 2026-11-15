@@ -7,7 +7,14 @@ const LATE_LIMIT = 15 * 60e3;                 // 浏览器晚开超过15分钟�
 const NICK_COOKIES = ['tracknick', 'dnk', 'lgc', '_nk_', 'lid'];
 
 /* ---------- 小工具 ---------- */
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 电脑睡眠时计时器停住，醒来后接着跑。等待比预期多出30秒以上，就当作中途睡过一次，这一轮停下按中断上报，
+// 不能把睡醒后读到的半截页面当成登录问题（11-15 12:00和20:30两轮就是这样被误报的）
+class Slept extends Error {}
+const sleep = async ms => {
+  const t = Date.now();
+  await new Promise(r => setTimeout(r, ms));
+  if (Date.now() - t > ms + 30e3) throw new Slept('电脑中途睡眠');
+};
 const bjKey = t => new Date(t + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
 const utcRunId = () => new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
 async function log(msg) {
@@ -31,9 +38,18 @@ async function call(method, path, payload) {
   const ts = String(Math.floor(Date.now() / 1000));
   const bodyHash = hex(await crypto.subtle.digest('SHA-256', body));
   const sig = hex(await crypto.subtle.sign('HMAC', await key(), new TextEncoder().encode(`${ts}\n${method}\n${path}\n${bodyHash}`)));
-  const r = await fetch(CFG.server + path, {method, body: payload ? body : undefined,
-    headers: {'Content-Type': 'application/json', 'X-Ts': ts, 'X-Sig': sig}});
+  const t0 = Date.now();
+  let r;
+  try {
+    r = await fetch(CFG.server + path, {method, body: payload ? body : undefined,
+      headers: {'Content-Type': 'application/json', 'X-Ts': ts, 'X-Sig': sig}});
+  } catch (e) {
+    if (Date.now() - t0 > 60e3) throw new Slept('电脑中途睡眠，上传没发出去');
+    throw e;
+  }
   const j = await r.json().catch(() => ({}));
+  // 请求发出后电脑睡着，醒来才送到服务器，签名已经过期
+  if (!r.ok && Date.now() - t0 > 60e3) throw new Slept(`电脑中途睡眠，上传被拒（服务器${r.status}）`);
   if (!r.ok) throw new Error(`服务器${r.status} ${j.error || ''}`);
   return j;
 }
@@ -51,12 +67,28 @@ async function schedule() {
   await chrome.alarms.create('slot', {when});
   await chrome.storage.local.set({nextSlot: when});
 }
+// 上一轮跑到一半Chrome后台被关掉（电脑睡眠时常见），没有发结束标记：补报成中断，服务器和飞书才知道这一轮没跑完
+const STALE = 20 * 60e3;
+async function recover() {
+  const {running} = await chrome.storage.local.get('running');
+  if (!running || Date.now() - (running.beat || running) < STALE) return;
+  chrome.power.releaseKeepAwake();
+  if (running.runId) {
+    try {
+      await call('POST', '/api/ingest/finish', {run_id: running.runId, stopped: 'interrupted',
+        products: (running.ids || []).map(w => ({watch_id: w}))});
+      await log(`${running.runId} 那一轮中途停了（电脑睡眠或Chrome关闭），已补报中断`);
+    } catch (e) { await log(`补报中断失败：${e.message}`); }
+  }
+  await chrome.storage.local.remove('running');
+}
 chrome.runtime.onInstalled.addListener(schedule);
-chrome.runtime.onStartup.addListener(schedule);
+chrome.runtime.onStartup.addListener(async () => { await schedule(); await recover(); });
 chrome.alarms.onAlarm.addListener(async a => {
   if (a.name !== 'slot') return;
   const {nextSlot: planned = a.scheduledTime} = await chrome.storage.local.get('nextSlot');
   await schedule();
+  await recover();
   if (Date.now() - planned > LATE_LIMIT) { await log(`错过了 ${bjKey(planned)} 这一轮（浏览器当时没开），不补采`); return; }
   const {lastSlot} = await chrome.storage.local.get('lastSlot');
   if (lastSlot === planned) return;  // 每个时段只采一次
@@ -167,34 +199,55 @@ async function collectOne(win, tabId, row, runId) {
 
 /* ---------- 一轮 ---------- */
 async function runRound({reason, limit = 0}) {
+  await recover();
   const {running} = await chrome.storage.local.get('running');
-  if (running && Date.now() - running < 20 * 60e3) { await log('上一轮还没结束，这次不开始'); return; }
+  if (running) { await log('上一轮还没结束，这次不开始'); return; }
   if (!CFG.key) { await log('没有配置密钥（config.local.js），不能上传'); return; }
-  await chrome.storage.local.set({running: Date.now()});
+  await chrome.storage.local.set({running: {beat: Date.now()}});
+  // 采集期间不让电脑因为没人操作而睡眠；合盖或电池模式下系统仍可能强制睡眠，要靠接电源、不合盖
+  chrome.power.requestKeepAwake('system');
   const runId = utcRunId();
   const products = [];
-  let stopped = null, win = null;
+  let stopped = null, win = null, finished = false;
   try {
     let {rows} = await call('GET', '/api/ingest/watchlist');
     if (limit) rows = rows.slice(0, limit);
+    const ids = rows.map(r => r.watch_id);
+    const beat = () => chrome.storage.local.set({running: {beat: Date.now(), runId, ids}});
+    await beat();
     await log(`开始（${reason}）：${runId}，共${rows.length}个商品`);
     const w = await chrome.windows.create({url: 'about:blank', width: 1440, height: 1000, focused: false});
     win = w.id;
     const tabId = w.tabs[0].id;
     for (const [i, row] of rows.entries()) {
       if (stopped) { products.push({watch_id: row.watch_id, status: 'skipped_batch_stopped'}); continue; }
-      if (i) await sleep(8000 + Math.random() * 7000);  // 商品之间间隔8到15秒
       let rec;
-      try { rec = await collectOne(win, tabId, row, runId); }
-      catch (e) { rec = {run_id: runId, watch_id: row.watch_id, status: 'error', login_state: 'unknown'}; await log(`${row.watch_id} 出错：${e.message}`); }
+      try {
+        if (i) await sleep(8000 + Math.random() * 7000);  // 商品之间间隔8到15秒
+        rec = await collectOne(win, tabId, row, runId);
+      } catch (e) {
+        if (e instanceof Slept) {
+          stopped = 'interrupted';
+          products.push({watch_id: row.watch_id, status: 'skipped_batch_stopped'});
+          await log(`${row.watch_id} 之前电脑睡着了，这一轮停下，按中断上报`);
+          continue;
+        }
+        rec = {run_id: runId, watch_id: row.watch_id, status: 'error', login_state: 'unknown'};
+        await log(`${row.watch_id} 出错：${e.message}`);
+      }
       let saved = {status: rec.status};
       try { saved = await call('POST', '/api/ingest/item', rec); }
-      catch (e) { await log(`${row.watch_id} 上传失败：${e.message}`); }
+      catch (e) {
+        if (e instanceof Slept) { stopped = 'interrupted'; saved = {status: 'skipped_batch_stopped'}; }
+        await log(`${row.watch_id} 上传失败：${e.message}`);
+      }
+      await beat();
       products.push({watch_id: row.watch_id, status: saved.status});
       await log(`${row.watch_id} ${saved.status}${saved.images_failed ? `（${saved.images_failed}张图没下载成功）` : ''}`);
-      if (['login_required', 'verification_required', 'login_unconfirmed'].includes(rec.status)) stopped = rec.status;
+      if (!stopped && ['login_required', 'verification_required', 'login_unconfirmed'].includes(rec.status)) stopped = rec.status;
     }
     const out = await call('POST', '/api/ingest/finish', {run_id: runId, products, stopped});
+    finished = true;
     const ok = products.filter(p => p.status === 'complete' || p.status === 'partial').length;
     await chrome.storage.local.set({last: {runId, at: Date.now(), ok, total: products.length, stopped}});
     await log(`结束：采到${ok}/${products.length}个${stopped ? `，中断原因 ${stopped}` : ''}（服务器已收到 ${out.products} 条）`);
@@ -202,7 +255,10 @@ async function runRound({reason, limit = 0}) {
     await log(`这一轮失败：${e.message}`);
   } finally {
     if (win) await chrome.windows.remove(win).catch(() => {});
-    await chrome.storage.local.remove('running');
+    chrome.power.releaseKeepAwake();
+    // 结束标记没发出去时留着记录，下次由recover()补报中断
+    const {running: r} = await chrome.storage.local.get('running');
+    if (finished || !(r && r.runId)) await chrome.storage.local.remove('running');
   }
 }
 

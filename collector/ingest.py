@@ -22,7 +22,8 @@ from collector.run import utc, write_json
 
 RUN_RE = re.compile(r'\d{8}T\d{6}Z')
 WID_RE = re.compile(r'w\d{1,4}')
-STATUSES = {'ok', 'login_required', 'verification_required', 'login_unconfirmed', 'data_not_found', 'error'}
+STATUSES = {'ok', 'login_required', 'verification_required', 'login_unconfirmed', 'data_not_found', 'error',
+            'interrupted'}  # interrupted：采集用的电脑中途睡眠，这一轮没跑完
 MAX_SHOT = 3 * 1024 * 1024
 WINDOW = 300
 

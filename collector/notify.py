@@ -26,7 +26,8 @@ FULL = Path('results/full')
 SITE = 'http://8.159.157.142/monitor/'
 BJ = timezone(timedelta(hours=8))
 REASON = {'login_required': '需要本人重新登录淘宝', 'verification_required': '淘宝弹出了滑块或验证页面',
-          'login_unconfirmed': '无法确认账号仍在登录状态', 'browser_error': '浏览器异常，已保守停止后续开页'}
+          'login_unconfirmed': '无法确认账号仍在登录状态', 'browser_error': '浏览器异常，已保守停止后续开页',
+          'interrupted': '采集用的电脑中途睡眠，这一轮没跑完'}
 
 
 def bj(iso=None):
@@ -102,11 +103,14 @@ def batch_message(b, names):
     if b.get('stopped'):
         stop = next((p for p in failed if p['status'] == b['stopped']), None)
         lines.append(f"中断原因：{REASON.get(b['stopped'], b['stopped'])}" + (f"，停在 {name(stop['watch_id'])}" if stop
-                     else '，采集用的浏览器里没有登录信息，一个商品都没开'))
+                     else '' if b['stopped'] == 'interrupted' else '，采集用的浏览器里没有登录信息，一个商品都没开'))
         if skipped:
             lines.append(f"没采的 {len(skipped)} 个：" + '、'.join(name(w) for w in skipped))
         home = b.get('source') == 'home'
-        if b.get('source') == 'chrome_extension':
+        if b.get('source') == 'chrome_extension' and b['stopped'] == 'interrupted':
+            lines.append('需要处理：不是登录问题。采集时间点电脑要开着、接上电源，不能合盖或睡眠；'
+                         '电脑醒着时点扩展面板里的「现在采一轮」补采。')
+        elif b.get('source') == 'chrome_extension':
             lines.append('需要处理：在装了采集扩展的Chrome里打开淘宝，确认还是88VIP账号登录（需要就扫码）；'
                          + ('弹出的验证由本人完成，程序不会处理；' if b['stopped'] == 'verification_required' else '')
                          + '处理好后点扩展面板里的「现在采一轮」补采。')

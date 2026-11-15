@@ -143,6 +143,14 @@ class IngestTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.ing.finish({'run_id': RUN, 'products': []})
 
+    def test_finish_records_round_interrupted_by_computer_sleep(self):
+        self.ing.item(self.ok_item())
+        self.ing.finish({'run_id': RUN, 'stopped': 'interrupted',
+                         'products': [{'watch_id': 'w001'}, {'watch_id': 'w002'}, {'watch_id': 'w003'}]})
+        b = json.loads((self.root / 'full' / RUN / 'batch.json').read_text())
+        self.assertEqual(b['stopped'], 'interrupted')
+        self.assertEqual([p['status'] for p in b['products']], ['complete', 'skipped_batch_stopped', 'skipped_batch_stopped'])
+
     def test_finish_does_not_trust_client_status_for_uploaded_items(self):
         self.ing.item({'run_id': RUN, 'watch_id': 'w002', 'status': 'login_required', 'login_state': 'unknown'})
         self.ing.finish({'run_id': RUN, 'products': [{'watch_id': 'w002', 'status': 'complete'}]})

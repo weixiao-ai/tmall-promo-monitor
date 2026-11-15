@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 from collector import ingest
+from collector.notify import REASON
 from collector.recap import recap
 from collector.run import read_watchlist
 
@@ -344,7 +345,7 @@ def build_state():
         if running:
             status, note = 'running', f'已采完{len(ps)}个，还在继续'
         elif b.get('stopped'):
-            status, note = 'partial', f"中途停止：{b['stopped']}"
+            status, note = 'partial', f"中途停止：{REASON.get(b['stopped'], b['stopped'])}"
         else:
             status = 'done' if len(ok) == len(ps) else 'partial'
             note = '全部成功' if len(ok) == len(ps) else f'{len(ps) - len(ok)}个没采成功'

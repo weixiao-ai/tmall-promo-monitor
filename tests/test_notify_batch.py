@@ -24,6 +24,15 @@ class NotifyBatchTest(unittest.TestCase):
                 self.assertEqual(transport.call_count, 1)
                 self.assertIn('滑块', '\n'.join(transport.call_args.args[1]))
 
+    def test_extension_round_interrupted_by_sleep_is_not_reported_as_login_problem(self):
+        lines = '\n'.join(notify.batch_message({'source': 'chrome_extension', 'started_at': '2026-11-15T12:44:38+00:00',
+            'stopped': 'interrupted', 'products': [{'watch_id': 'w001', 'status': 'complete'},
+                                                   {'watch_id': 'w002', 'status': 'skipped_batch_stopped'}]}, {}))
+        self.assertIn('睡眠', lines)
+        self.assertIn('不是登录问题', lines)
+        self.assertNotIn('扫码', lines)
+        self.assertNotIn('没有登录信息', lines)
+
 
 if __name__ == '__main__':
     unittest.main()
