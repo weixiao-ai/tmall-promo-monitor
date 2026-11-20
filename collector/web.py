@@ -6,22 +6,25 @@
 - 原图 results/images/<哈希前2位>/<哈希>.<格式>
 - 监测清单 data/feasibility/watchlist.csv（这里追加，collect_once.py读）
 - 暂停名单 results/state/paused.json
-- 活动（名称、起止日期、阶段）results/state/campaigns.json；商品的竞品组和代表规格 results/state/meta.json
+- 监测活动 results/state/campaigns.json：名称、品牌、起止、阶段、锁定的店铺和指定链接，以及榜单读进来的商品（排期规则见collector/schedule.py）
+- 店铺销量榜 results/rankings/<北京日期>/<店铺键哈希>.json，每天每家店一份
+- 商品的竞品组和代表规格 results/state/meta.json
 """
 import argparse
 import csv
+import hashlib
 import io
 import json
 import re
 import subprocess
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
-from collector import ingest
+from collector import ingest, schedule
 from collector.notify import REASON
 from collector.recap import recap
 from collector.run import read_watchlist
@@ -34,6 +37,8 @@ REVIEWS = Path('results/state/reviews.json')
 VISION = Path('results/vision')
 CAMPAIGNS = Path('results/state/campaigns.json')
 META = Path('results/state/meta.json')
+RANKINGS = Path('results/rankings')
+RANK_STATUSES = {'ok', 'empty', 'unknown_layout', 'shop_mismatch', 'keyword_lost'}
 MAX_PRODUCTS = 100
 LOCK = threading.Lock()
 _cache = {'at': 0, 'key': None, 'state': None}
@@ -57,7 +62,78 @@ def after_ingest(run_id):
 
 def ingest_service():
     from collector.run import archive_image
-    return ingest.Ingest(Path('results'), active_rows, archive=archive_image, after=after_ingest)
+    return ingest.Ingest(Path('results'), active_rows, archive=archive_image, after=after_ingest, due=due_rows)
+
+
+def bj_today():
+    return datetime.now(timezone(timedelta(hours=8))).strftime('%Y-%m-%d')
+
+
+def collected_today(today):
+    """北京时间今天已经采到的商品编号。批次号是UTC时间，北京0点是UTC前一天16点。"""
+    since = (datetime.fromisoformat(today) - timedelta(hours=8)).strftime('%Y%m%dT%H%M%SZ')
+    out = set()
+    for d in FULL.glob('*'):
+        if d.name >= since:
+            for f in d.glob('w*/observation.json'):
+                r = json.loads(f.read_text())
+                if r.get('status') in ('complete', 'partial'):
+                    out.add(r['product_id'])
+    return out
+
+
+def ranking_file(day, key):
+    return RANKINGS / day / (hashlib.sha1(key.encode()).hexdigest()[:12] + '.json')
+
+
+def due_rows():
+    """这一轮要采的商品：按监测活动排期算（活动前每天一次，活动期每轮），没有活动覆盖就是空的。"""
+    today = bj_today()
+    due = set(schedule.due_products(load_json(CAMPAIGNS, []), today, collected_today(today)))
+    return [r for r in active_rows() if r['product_id'] in due]
+
+
+def shops_due():
+    today = bj_today()
+    read = {json.loads(f.read_text())['key'] for f in (RANKINGS / today).glob('*.json')}
+    return schedule.shops_due(load_json(CAMPAIGNS, []), today, read)
+
+
+def save_ranking(p):
+    """扩展读到的一家店的销量榜：每天留一份；读成功就把进榜商品加进活动，并登记成可采的商品。"""
+    key, status, today = str(p.get('key') or ''), p.get('status'), bj_today()
+    if key not in {x['key'] for x in schedule.shops_due(load_json(CAMPAIGNS, []), today, set())}:
+        raise ValueError('unknown_shop')
+    if status not in RANK_STATUSES:
+        raise ValueError('bad_status')
+    items = []
+    for x in (p.get('items') or [])[:20] if status == 'ok' else []:
+        parsed, err = parse_link(str(x.get('sourceUrl') or ''))
+        if err or parsed[1] != str(x.get('itemId')):
+            raise ValueError('bad_item')
+        items.append({'rank': int(x['rank']), 'itemId': parsed[1], 'sourceUrl': parsed[0],
+                      'title': str(x.get('title') or '')[:80], 'priceText': str(x.get('priceText') or '')[:20]})
+    rec = {'key': key, 'status': status, 'read_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+           'shop_id': str(p.get('shopId') or '')[:20], 'seller_id': str(p.get('sellerId') or '')[:20], 'items': items}
+    with LOCK:
+        save_json(ranking_file(today, key), rec)
+        camps = load_json(CAMPAIGNS, [])
+        new = schedule.apply_ranking(camps, key, items, today)
+        save_json(CAMPAIGNS, camps)
+    urls = [x['sourceUrl'] for x in items if x['itemId'] in new]
+    for i in range(0, len(urls), 20):
+        add_products('\n'.join(urls[i:i + 20]))
+    return {'new': len(new)}
+
+
+def load_rankings():
+    """{店铺键: [{日期, 状态, 前几名}]}，按日期排，给网页看每天的名次变化。"""
+    out = {}
+    for f in sorted(RANKINGS.glob('*/*.json')):
+        r = json.loads(f.read_text())
+        out.setdefault(r['key'], []).append({'date': f.parent.name, 'status': r['status'], 'shop_id': r.get('shop_id'),
+                                             'items': [{k: x[k] for k in ('rank', 'itemId', 'title')} for x in r['items']]})
+    return out
 
 
 def ingest_check(handler, method, path, body):
@@ -296,7 +372,8 @@ def build_state():
                 galleries.append({'time': r['observed_at'], 'images': g})
                 last_set = g
         shop = (latest.get('shop') or {}).get('shopName')
-        products.append({**base, 'title': latest['item']['title'], 'shop': shop, 'collected': True, 'skus': skus,
+        products.append({**base, 'title': latest['item']['title'], 'shop': shop, 'shop_id': (latest.get('shop') or {}).get('shopId'),
+                         'collected': True, 'skus': skus,
                          'sku_total': sku_total,
                          'galleries': galleries, 'last': hist[-1]['observed_at'],
                          'runs': [{'time': r['observed_at'], 'pv': parser_version(r['observation']),
@@ -368,12 +445,15 @@ def build_state():
                             'product_id': p['id'], 'model': v['model'],
                             'max': {'output': v['output'], 'cost': v.get('standard_cost_cny') or 0,
                                     'seconds': v.get('elapsed_seconds')}})
-    reviewed, campaigns = load_reviews(), load_json(CAMPAIGNS, [])
+    reviewed, campaigns, today = load_reviews(), load_json(CAMPAIGNS, []), bj_today()
     recaps = {'all': recap(products, None, meta, reviewed)}
     for c in campaigns:
-        recaps[c['id']] = recap(products, c, meta, reviewed)
-    return {'live': True, 'generated_at': time.time(), 'products': products, 'changes': changes,
-            'batches': batches, 'reviews': reviews, 'reviewed': reviewed, 'campaigns': campaigns, 'recaps': recaps}
+        c['stage'], c['product_ids'] = schedule.stage(c, today), schedule.products(c)
+        ids = set(c['product_ids'])
+        recaps[c['id']] = recap([p for p in products if p['id'] in ids], c, meta, reviewed)
+    return {'live': True, 'generated_at': time.time(), 'today': today, 'products': products, 'changes': changes,
+            'batches': batches, 'reviews': reviews, 'reviewed': reviewed, 'campaigns': campaigns, 'recaps': recaps,
+            'rankings': load_rankings()}
 
 
 def state():
@@ -481,10 +561,11 @@ def span_of(x):
 
 
 def save_campaigns(body):
-    """整份替换活动列表。活动只用来划时间段，不影响采集。"""
+    """整份替换监测活动列表。榜单读进来的商品（members）由服务器维护，网页上只能排除，不能直接改。"""
     items = body.get('campaigns')
     if not isinstance(items, list) or len(items) > 20:
         raise ValueError('bad_campaigns')
+    old = {c['id']: c for c in load_json(CAMPAIGNS, [])}
     out, ids = [], set()
     for i, c in enumerate(items):
         name = str(c.get('name', '')).strip()[:30]
@@ -501,9 +582,30 @@ def save_campaigns(body):
             if pname:
                 a, b = span_of(ph)
                 phases.append({'name': pname, 'start': a, 'end': b})
-        out.append({'id': cid, 'name': name, 'start': start, 'end': end, 'phases': phases})
+        shops = []
+        for sh in (c.get('shops') or [])[:10]:
+            raw = str(sh.get('url') or '').strip()
+            host = urlsplit(raw if '://' in raw else 'https://' + raw).hostname or ''
+            if not re.fullmatch(r'[a-z0-9-]+\.(tmall|taobao)\.com', host) or host.startswith(('detail.', 'item.', 'www.')):
+                raise ValueError('bad_shop_url')
+            if int(sh.get('top') or 0) not in (5, 10, 20):
+                raise ValueError('bad_top')
+            shops.append({'url': f'https://{host}/', 'keyword': str(sh.get('keyword') or '').strip()[:20], 'top': int(sh['top'])})
+        links = []
+        for raw in (c.get('links') or [])[:50]:
+            parsed, err = parse_link(str(raw))
+            if err:
+                raise ValueError('bad_link')
+            links.append({'product_id': parsed[1], 'url': parsed[0]})
+        out.append({'id': cid, 'name': name, 'brand': str(c.get('brand') or '').strip()[:20], 'start': start, 'end': end,
+                    'phases': phases, 'shops': shops, 'links': links,
+                    'excluded': [str(x) for x in c.get('excluded') or [] if re.fullmatch(r'\d{6,20}', str(x))],
+                    'members': (old.get(cid) or {}).get('members', {})})
     with LOCK:
         save_json(CAMPAIGNS, out)
+    urls = [l['url'] for c in out for l in c['links']]
+    for i in range(0, len(urls), 20):
+        add_products('\n'.join(urls[i:i + 20]))
     return out
 
 
@@ -697,6 +799,9 @@ class Handler(BaseHTTPRequestHandler):
                 ingest_check(self, 'GET', path, b'')
                 return self.send(200, {'rows': ingest_service().watchlist(), 'server_time': time.time()},
                                  extra={'Cache-Control': 'no-store'})
+            if path == '/api/ingest/shops':
+                ingest_check(self, 'GET', path, b'')
+                return self.send(200, {'shops': shops_due()}, extra={'Cache-Control': 'no-store'})
             if path == '/api/recap.xlsx':
                 q = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
                 return self.send(200, export_recap(q.get('c', ['all'])[0], q['g'][0] if 'g' in q else None),
@@ -721,6 +826,9 @@ class Handler(BaseHTTPRequestHandler):
                 if path == '/api/ingest/item':
                     out = ingest_service().item(payload)
                     _cache['key'] = None
+                    return self.send(200, out)
+                if path == '/api/ingest/ranking':
+                    out = save_ranking(payload)
                     return self.send(200, out)
                 if path == '/api/ingest/finish':
                     return self.send(200, ingest_service().finish(payload))

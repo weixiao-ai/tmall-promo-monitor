@@ -51,15 +51,17 @@ def verify(key, headers, method, path, body, now=None, seen=None):
 
 
 class Ingest:
-    def __init__(self, results, rows, archive, after=None):
-        """results：results目录；rows：返回在监测（没暂停）商品清单的函数；archive：下载原图的函数；after：一轮结束后调用，参数是批次号。"""
+    def __init__(self, results, rows, archive, after=None, due=None):
+        """results：results目录；rows：返回登记过、没暂停的商品的函数，用来核对上传；archive：下载原图的函数；
+        after：一轮结束后调用，参数是批次号；due：返回这一轮要采的商品的函数，不给就是rows。"""
         self.root = Path(results)
         self.rows = rows
+        self.due = due or rows
         self.archive = archive
         self.after = after
 
     def watchlist(self):
-        return [{k: r[k] for k in ('watch_id', 'product_id', 'source_url')} for r in self.rows()]
+        return [{k: r[k] for k in ('watch_id', 'product_id', 'source_url')} for r in self.due()]
 
     def _dest(self, run_id, watch_id=None):
         if not isinstance(run_id, str) or not RUN_RE.fullmatch(run_id):

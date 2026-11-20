@@ -259,20 +259,48 @@ async function runRound({reason, limit = 0}) {
   const products = [];
   let stopped = null, win = null, finished = false;
   try {
-    let {rows} = await call('GET', '/api/ingest/watchlist');
-    if (limit) rows = rows.slice(0, limit);
-    const ids = rows.map(r => r.watch_id);
+    let ids = [];
     const beat = () => chrome.storage.local.set({running: {beat: Date.now(), runId, ids}});
     await beat();
+    let tabId, opened = 0;
+    const page = async () => {  // 第一次用时才弹采集窗口；页面之间间隔8到15秒
+      if (!win) {
+        const w = await chrome.windows.create({url: 'about:blank', width: 1440, height: 1000, focused: false});
+        win = w.id;
+        tabId = w.tabs[0].id;
+      }
+      if (opened++) await sleep(8000 + Math.random() * 7000);
+    };
+    // 先读监测活动锁定的店铺销量榜（每家店每天一次），进榜的商品服务器会加进这一轮的清单
+    const {shops} = limit ? {shops: []} : await call('GET', '/api/ingest/shops');
+    for (const s of shops) {
+      try {
+        await page();
+        const r = await readShopList(tabId, TPMShop.salesUrl(s.url, s.keyword));
+        const name = `${s.url}${s.keyword ? `（${s.keyword}）` : ''}`;
+        if (r.status === 'login_required' || r.status === 'verification_required') { stopped = r.status; await log(`读榜 ${name}：${r.status}，这一轮停下`); break; }
+        if (r.status === 'timeout') { await log(`读榜 ${name}：30秒没等到列表，下一轮再读`); continue; }
+        const out = await call('POST', '/api/ingest/ranking', {key: s.key, ...r});
+        await log(`读榜 ${name}：${r.status}${r.items ? `，前${r.items.length}名，新进${out.new}个` : ''}`);
+      } catch (e) {
+        if (!(e instanceof Slept)) throw e;
+        stopped = 'interrupted';
+        await log('读榜时电脑睡着了，这一轮停下，按中断上报');
+        break;
+      }
+    }
+    let rows = [];
+    if (!stopped) ({rows} = await call('GET', '/api/ingest/watchlist'));
+    if (limit) rows = rows.slice(0, limit);
+    if (!rows.length && !stopped) { finished = true; await log(`（${reason}）这一轮没有要采的商品`); return; }
+    ids = rows.map(r => r.watch_id);
+    await beat();
     await log(`开始（${reason}）：${runId}，共${rows.length}个商品`);
-    const w = await chrome.windows.create({url: 'about:blank', width: 1440, height: 1000, focused: false});
-    win = w.id;
-    const tabId = w.tabs[0].id;
-    for (const [i, row] of rows.entries()) {
+    for (const row of rows) {
       if (stopped) { products.push({watch_id: row.watch_id, status: 'skipped_batch_stopped'}); continue; }
       let rec;
       try {
-        if (i) await sleep(8000 + Math.random() * 7000);  // 商品之间间隔8到15秒
+        await page();
         rec = await collectOne(win, tabId, row, runId);
       } catch (e) {
         if (e instanceof Slept) {
@@ -338,15 +366,25 @@ async function readShopRanking(input, keyword) {
   await save({status: 'reading'});
   // 打开的页面留着，方便本人对照，遇到登录或滑块也由本人处理
   const tab = await chrome.tabs.create({url, active: true});
+  await save(await readShopList(tab.id, url, false));
+}
+
+// 在标签页里打开店铺销量页，等hook.js截到列表。定时采集和试读共用
+async function readShopList(tabId, url, navigate = true) {
+  if (navigate) {
+    // 同一个标签页换地址时旧页面还会留一会儿，先清掉旧页面上截到的列表，免得读成上一家店的
+    await exec(tabId, () => { window.__tpmShopList = null; }).catch(() => {});
+    await chrome.tabs.update(tabId, {url});
+  }
   const t0 = Date.now();
   while (Date.now() - t0 < 30e3) {
-    await new Promise(r => setTimeout(r, 500));
-    const {url: landed} = await chrome.tabs.get(tab.id);
-    if (isLoginHost(landed)) return save({status: 'login_required'});
-    const page = await exec(tab.id, readPage).catch(() => null);
-    if (page?.verify) return save({status: 'verification_required'});
-    const list = await exec(tab.id, () => window.__tpmShopList).catch(() => null);
-    if (list) return save(TPMShop.checkList(list, url, landed));
+    await sleep(500);
+    const {url: landed} = await chrome.tabs.get(tabId);
+    if (isLoginHost(landed)) return {status: 'login_required'};
+    const page = await exec(tabId, readPage).catch(() => null);
+    if (page?.verify) return {status: 'verification_required'};
+    const list = await exec(tabId, () => window.__tpmShopList).catch(() => null);
+    if (list) return TPMShop.checkList(list, url, landed);
   }
-  return save({status: 'timeout'});
+  return {status: 'timeout'};
 }

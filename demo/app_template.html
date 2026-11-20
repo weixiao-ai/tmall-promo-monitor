@@ -390,8 +390,8 @@ function renderNav(route){
   const items = ORG ? [['总览'],['dashboard','活动复盘','home'],['review','待审核','check',n],
     ['监测'],['shops','竞品店铺','store'],['products','商品','box'],['changes','变化记录','pulse'],['batches','采集记录','list'],
     ['设置'],['settings/campaigns','活动期','flag'],['settings/brands','品牌管理','tag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志','users']] : [['总览'],['dashboard','活动复盘','home'],['review','待审核','check',n],
-    ['监测'],['products','商品','box'],['changes','变化记录','pulse'],['batches','采集记录','list'],
-    ['设置'],['settings/campaigns','活动与分组','flag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志','users']];
+    ['监测'],['campaigns','监测活动','flag'],['products','商品','box'],['changes','变化记录','pulse'],['batches','采集记录','list'],
+    ['设置'],['settings/campaigns','分组与代表规格','tag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志','users']];
   document.getElementById('nav').innerHTML = items.map(it => it.length===1 ? `<h6>${it[0]}</h6>` :
     `<a href="#/${it[0]}" class="${route.startsWith(it[0]) ? 'on':''}" ${route.startsWith(it[0])?'aria-current="page"':''}>${ico(it[2])}${it[1]}${it[3]?`<span class="badge">${it[3]}</span>`:''}</a>`).join('');
   document.getElementById('acct-state').textContent = S.account.status;
@@ -436,7 +436,7 @@ pages.dashboard = () => {
     ${groups.some(Boolean) ? `<select class="select" id="dash-g" aria-label="${ORG?'选店铺':'选竞品组'}"><option value="*">${ORG?'全部店铺':'全部竞品组'}</option>${groups.map(x => `<option value="${esc(x)}" ${x===g?'selected':''}>${esc(x || (ORG?'店铺待识别':'未分组'))}</option>`).join('')}</select>` : ''}
     <button class="btn" data-act="recap-xlsx">导出复盘Excel</button>`;
   const notes = [];
-  if (LIVE && !cs.length) notes.push('还没有建活动，现在显示的是全部采集数据。<a href="#/settings/campaigns">去建一个活动</a>，填上名称和起止日期，这里就会算出活动前价格、活动期最低价和降幅。');
+  if (LIVE && !cs.length) notes.push('还没有监测活动，现在显示的是全部采集数据。<a href="#/campaigns/new">去建一个活动</a>，锁定店铺或商品并填上日期，扩展会按活动采集，这里会算出活动前价格、活动期最低价和降幅。');
   if (ORG && !rows.length) notes.push(`「${esc(curBrand()==='*'?'全部品牌':brandName(curBrand()))}」下面还没有采到数据的商品。<a href="#/shops">去竞品店铺</a>添加店铺和商品。`);
   if (LIVE && !ORG && !groups.some(Boolean) && rows.length > 1) notes.push('商品还没有分竞品组，不同品类现在混在一张表里。<a href="#/settings/campaigns">去分组</a>后可以按组查看。');
   if (camp && rows.length && rows.every(r => !r.baseline)) notes.push(`「${esc(camp.name)}」开始前没有采集过这些商品，所以算不出活动前价格和降幅。下一场活动要在开始前一两周就把商品加进来。`);
@@ -749,6 +749,118 @@ function reviewBody(r){
            <span class="sm muted">可以先改机制类型再确认</span>`}</div></div></div>`;
 }
 
+/* 监测活动：建一个活动锁定店铺和商品，扩展按活动排期采集。服务器保存在collector/web.py的save_campaigns，排期规则在collector/schedule.py */
+const STAGE = {waiting: ['未开始', 'idle'], pre: ['活动前采集中', 'info'], live: ['进行中', 'ok'], ended: ['已结束', 'idle']};
+const NAME_PRESETS = ['双11', '双12', '618', '年货节', '38节', '99大促'], PHASE_PRESETS = ['预售', '开门红', '正式', '返场'];
+const RANK_ERR = {empty: '店内搜索没有结果', unknown_layout: '列表结构认不出来', shop_mismatch: '店铺编号对不上', keyword_lost: '搜索词在跳转中丢了'};
+const SAVE_ERR = {bad_shop_url: '店铺链接不对，要填店铺首页链接', bad_link: '有商品链接不对', bad_top: '取前几名只能选5、10、20',
+  start_after_end: '开始日期晚于结束日期', bad_date: '日期没填全', name_required: '要填活动名称'};
+const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const idOf = url => (String(url).match(/[?&]id=(\d+)/) || [])[1];
+function shopName(url){
+  const m = url.match(/\/\/shop(\d+)\./), p = m && D.products.find(x => String(x.shop_id) === m[1] && x.shop);
+  return p ? p.shop : new URL(url).hostname;
+}
+function knownShops(){
+  const urls = new Set(D.products.filter(p => p.shop_id).map(p => `https://shop${p.shop_id}.taobao.com/`));
+  (D.campaigns || []).forEach(c => c.shops.forEach(s => urls.add(s.url)));
+  (CF ? CF.shops : []).forEach(s => urls.add(s.url));
+  return [...urls];
+}
+const toPayload = c => ({id: c.id, name: c.name, brand: c.brand || '', start: c.start, end: c.end, phases: c.phases,
+  shops: c.shops.map(s => ({url: s.url, keyword: s.keyword, top: s.top})), links: c.links.map(l => l.url || l), excluded: c.excluded || []});
+function saveCamps(list){
+  return fetch('api/campaigns', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({campaigns: list.map(toPayload)})})
+    .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(SAVE_ERR[j.error] || '服务器没有保存成功'); await reload(); return j.campaigns; });
+}
+
+pages.campaigns = () => {
+  const cs = D.campaigns || [];
+  return head('监测活动', '活动开始前7天起每天采1轮，活动期内每天采3轮；没有活动的日子扩展不采', '<a class="btn primary" href="#/campaigns/new">＋ 新建活动</a>') +
+  `<section class="card fade">${cs.length ? `<div class="tbl-wrap"><table><thead><tr><th>活动</th><th>品牌</th><th>活动日期</th><th>状态</th><th class="r">锁定店铺</th><th class="r">商品</th></tr></thead><tbody>${cs.map(c =>
+    `<tr class="click" data-go="#/campaigns/${c.id}"><td><b>${esc(c.name)}</b></td><td>${esc(c.brand || '—')}</td><td class="num">${c.start} 到 ${c.end}</td>
+      <td><span class="pill ${STAGE[c.stage][1]}">${STAGE[c.stage][0]}</span></td><td class="r num">${c.shops.length}</td><td class="r num">${c.product_ids.length}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty">还没有监测活动，现在扩展不会采任何商品。<br><a href="#/campaigns/new">新建第一个活动</a></div>'}</section>`;
+};
+
+pages.campaign = id => {
+  const c = (D.campaigns || []).find(x => x.id === id);
+  if (!c) return head('活动不存在') + '<div class="card empty">这个活动已经删掉了，<a href="#/campaigns">回到监测活动</a></div>';
+  const byId = Object.fromEntries(D.products.map(p => [p.id, p])), linkIds = new Set(c.links.map(l => l.product_id));
+  const keyOf = s => new URL(s.url).hostname + '|' + s.keyword, shopOfKey = k => c.shops.find(s => keyOf(s) === k);
+  const shops = c.shops.map(s => {
+    const days = ((D.rankings || {})[keyOf(s)] || []).slice(-7);
+    const ids = [...new Set(days.flatMap(d => d.items.slice(0, s.top).map(x => x.itemId)))];
+    const titles = Object.fromEntries(days.flatMap(d => d.items.map(x => [x.itemId, x.title])));
+    const bad = days.filter(d => d.status !== 'ok');
+    return `<div class="card-b" style="border-top:1px solid var(--line)"><div class="chips" style="align-items:center"><b>${esc(shopName(s.url))}</b>
+      <span class="tag">${s.keyword ? `搜「${esc(s.keyword)}」` : '全店'}</span><span class="tag">前${s.top}名</span><a class="sm" href="${esc(s.url)}" target="_blank" rel="noopener">打开店铺</a></div>
+      ${ids.length ? `<div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>销量名次</th>${days.map(d => `<th class="r num">${d.date.slice(5)}</th>`).join('')}</tr></thead><tbody>${ids.map(pid =>
+        `<tr><td>${esc(titles[pid] || pid)}</td>${days.map(d => { const x = d.items.find(i => i.itemId === pid); return `<td class="r num">${x && x.rank <= s.top ? x.rank : '<span class="muted">—</span>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`
+        : `<div class="muted sm" style="margin-top:6px">${c.stage === 'waiting' ? `${addDays(c.start, -7)} 起每天第一轮先读榜` : '还没读到榜'}</div>`}
+      ${bad.length ? `<div class="hint" style="color:var(--up)">${bad.map(d => `${d.date.slice(5)} ${RANK_ERR[d.status]}`).join('；')}</div>` : ''}</div>`;
+  }).join('');
+  const prodRow = (pid, out) => { const p = byId[pid], m = c.members[pid], s = m && shopOfKey(m.shop);
+    return `<tr><td><div class="t">${esc(p?.title || '标题待首次采集')}</div><div class="muted sm">${esc(p?.shop || '')} · ${pid}</div></td>
+      <td class="sm">${linkIds.has(pid) ? '指定商品' : `${esc(s ? shopName(s.url) : '店铺')}榜单，${m.first.slice(5)} 进榜，最好第${m.best}名`}</td>
+      <td class="sm num">${p?.last ? fmtT(p.last) : '<span class="muted">还没采</span>'}</td>
+      <td><button class="btn sm" data-act="camp-ex" data-id="${c.id}" data-pid="${pid}">${out ? '恢复采集' : '排除'}</button></td></tr>`; };
+  return head(esc(c.name), `${c.brand ? esc(c.brand) + ' · ' : ''}活动 ${c.start} 到 ${c.end}`, `<span class="pill ${STAGE[c.stage][1]}">${STAGE[c.stage][0]}</span>
+    <button class="btn" data-act="camp-recap" data-id="${c.id}">看复盘</button><a class="btn" href="#/campaigns/${c.id}/edit">编辑</a><button class="btn danger" data-act="camp-delete" data-id="${c.id}">删除</button>`) +
+  `<div class="note fade" style="margin-bottom:16px">${addDays(c.start, -7)} 到 ${addDays(c.start, -1)} 每天采1轮，用来算活动前价格；${c.start} 到 ${c.end} 每天采3轮（0:30、12:00、20:30）；之后停采。${c.phases.length ? '阶段：' + c.phases.map(p => `${esc(p.name)} ${p.start.slice(5)}到${p.end.slice(5)}`).join('，') : ''}</div>
+  ${c.shops.length ? `<section class="card fade"><div class="card-h"><h2>锁定的店铺</h2><div class="sp"></div><span class="muted sm">最近7天的销量前几名</span></div>${shops}</section>` : ''}
+  <section class="card fade" style="margin-top:16px"><div class="card-h"><h2>要采的商品</h2><div class="sp"></div><span class="muted sm">${c.product_ids.length} 个</span></div>
+    ${c.product_ids.length || c.excluded.length ? `<div class="tbl-wrap"><table><thead><tr><th>商品</th><th>怎么进来的</th><th>最近一次采到</th><th></th></tr></thead><tbody>
+      ${c.product_ids.map(pid => prodRow(pid, false)).join('')}${c.excluded.map(pid => prodRow(pid, true)).join('')}</tbody></table></div>`
+      : `<div class="empty">还没有商品。${c.shops.length ? '读到店铺榜单后，前几名会自动加进来' : ''}</div>`}</section>`;
+};
+
+let CF = null;  // 正在填的活动表单，切换页面时清空
+const pastedLinks = () => (CF.paste || '').split(/\s+/).filter(idOf);
+function readCF(){
+  const f = document.getElementById('cf'); if (!f) return;
+  const v = id => f.querySelector('#' + id).value.trim();
+  Object.assign(CF, {name: v('cf-name'), brand: v('cf-brand'), start: v('cf-start'), end: v('cf-end'), paste: f.querySelector('#cf-paste').value});
+  f.querySelectorAll('[data-ph]').forEach(el => { CF.phases[+el.dataset.j][el.dataset.ph] = el.value.trim(); });
+  f.querySelectorAll('[data-shop]').forEach(el => { CF.shops[+el.dataset.i][el.dataset.shop] = el.dataset.shop === 'top' ? +el.value : el.value.trim(); });
+}
+function campForm(id){
+  const src = id && (D.campaigns || []).find(c => c.id === id);
+  if (id && !src) return pages.campaign(id);
+  if (!CF) CF = src ? {...JSON.parse(JSON.stringify(src)), links: src.links.map(l => l.url), paste: ''}
+    : {id: '', name: '', brand: '', start: '', end: '', phases: [], shops: [], links: [], excluded: [], paste: ''};
+  const brands = [...new Set((D.campaigns || []).map(c => c.brand).filter(Boolean))];
+  const linked = new Set(CF.links.map(idOf)), est = CF.shops.reduce((n, s) => n + s.top, 0) + CF.links.length + pastedLinks().length;
+  return head(id ? '编辑监测活动' : '新建监测活动', '能点选的都点选，新店铺、新商品再粘贴链接') + `<section class="card"><div class="card-b"><div class="form" id="cf" style="max-width:760px">
+  <div class="field"><label for="cf-name">活动名称</label><div class="chips" style="margin-bottom:8px">${NAME_PRESETS.map(n =>
+    `<button class="btn sm ${CF.name === n ? 'primary' : ''}" data-act="cf-name" data-v="${n}">${n}</button>`).join('')}</div>
+    <input class="input" id="cf-name" maxlength="30" value="${esc(CF.name)}" placeholder="也可以自己填"></div>
+  <div class="field"><label for="cf-brand">品牌（可不填）</label><input class="input" id="cf-brand" list="cf-brands" maxlength="20" value="${esc(CF.brand)}" placeholder="点开选以前填过的，或填新的">
+    <datalist id="cf-brands">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
+  <div class="field"><label>活动日期</label><div class="camp-row"><label>开始<input class="input num" type="date" id="cf-start" value="${CF.start}"></label><label>结束<input class="input num" type="date" id="cf-end" value="${CF.end}"></label></div>
+    <div class="hint">${CF.start ? `${addDays(CF.start, -7)} 起每天采1轮，活动期内每天采3轮，活动结束后停采` : '活动开始前7天起每天采1轮，用来算活动前价格；活动期内每天采3轮'}</div></div>
+  <div class="field"><label>阶段（可不加）</label><div class="chips" style="margin-bottom:8px">${PHASE_PRESETS.map(n => `<button class="btn sm" data-act="cf-phase" data-v="${n}">＋ ${n}</button>`).join('')}</div>
+    ${CF.phases.map((ph, j) => `<div class="camp-row phase"><label>阶段<input class="input" data-ph="name" data-j="${j}" maxlength="12" value="${esc(ph.name)}" style="width:110px"></label>
+      <label>开始<input class="input num" type="date" data-ph="start" data-j="${j}" value="${ph.start}"></label><label>结束<input class="input num" type="date" data-ph="end" data-j="${j}" value="${ph.end}"></label>
+      <button class="btn sm" data-act="cf-phase-del" data-j="${j}">删除</button></div>`).join('')}</div>
+  <div class="field"><label>锁定店铺</label>
+    ${knownShops().map(url => { const i = CF.shops.findIndex(x => x.url === url), c = CF.shops[i];
+      return `<div class="camp-row"><label class="check-row" style="min-width:220px;font-size:14px;color:var(--text);display:flex"><input type="checkbox" data-act="cf-shop" data-url="${esc(url)}" ${c ? 'checked' : ''}>${esc(shopName(url))}</label>
+        ${c ? `<label>店内搜索词<input class="input" data-shop="keyword" data-i="${i}" maxlength="20" value="${esc(c.keyword)}" placeholder="不填就是全店" style="width:150px"></label>
+        <label>取前几名<select class="select" data-shop="top" data-i="${i}">${[5, 10, 20].map(n => `<option ${c.top === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>`; }).join('')}
+    <div class="camp-row"><label>新店铺首页链接<input class="input" id="cf-newshop" placeholder="https://xxx.tmall.com/" style="width:280px"></label><button class="btn sm" data-act="cf-shop-add">加入</button></div>
+    <div class="hint">每天第一轮先打开店铺按销量排序，取前几名；新进榜的商品加进来，掉出去的继续采到活动结束</div></div>
+  <div class="field"><label>另外指定商品（可不选）</label>
+    <div style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-md);padding:4px 10px">${D.products.filter(p => p.title).map(p =>
+      `<label class="check-row"><input type="checkbox" data-act="cf-link" data-url="${esc(p.url)}" ${linked.has(p.id) ? 'checked' : ''}><span>${esc(p.title)}<span class="muted sm"> · ${esc(p.shop || '')}</span></span></label>`).join('') || '<div class="muted sm">还没有采过的商品</div>'}</div>
+    <label for="cf-paste" style="margin-top:10px">新商品链接，一行一个</label><textarea id="cf-paste" rows="3" placeholder="https://detail.tmall.com/item.htm?id=...">${esc(CF.paste)}</textarea>
+    <div class="hint">指定的商品不看榜单，整个活动都采</div></div>
+  <div class="note">每轮大约 ${est} 个商品，约 ${Math.ceil(est * 45 / 60)} 分钟；榜单每天会补进新进榜的商品，实际会多一些。${est > 40 ? '<b>商品偏多，打开的页面越多越容易弹滑块，建议少锁几家店或把前几名调小。</b>' : ''}</div>
+  <div class="err" id="cf-err" hidden></div>
+  <div style="display:flex;gap:12px"><button class="btn primary" data-act="cf-save">保存活动</button><a class="btn" href="#/campaigns${id ? '/' + id : ''}">取消</a></div>
+  </div></div></section>`;
+}
+
 /* 设置 */
 const ownerOnly = () => S.user !== 'owner' ? '<div class="note" style="margin-bottom:16px">你当前是成员身份，这一页只有所有者能改。</div>' : '';
 let CAMP_EDIT = null;  // 正在编辑、还没保存的活动列表
@@ -761,22 +873,10 @@ function readCamps(){
 pages['settings/campaigns'] = () => {
   if (ORG) return head('活动期', '全局只设一份，所有品牌共用；复盘时再按品牌、店铺筛选') + `<section class="card fade">${(D.campaigns||[]).length ? `<div class="tbl-wrap"><table><thead><tr><th>活动</th><th>起止</th><th>阶段</th></tr></thead><tbody>${D.campaigns.map(c => `<tr><td>${esc(c.name)}</td><td class="num">${c.start} 到 ${c.end}</td><td class="sm t2">${esc(c.phases.map(p => p.name + ' ' + p.start.slice(5) + '到' + p.end.slice(5)).join('；') || '—')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">还没有建活动期</div>'}</section>
     <div class="note" style="margin-top:12px">演示里活动期只读，读的是正式网页里建好的活动。正式版里活动期在这一页增删改，代表规格移到每个商品的详情页，按品牌分别设。</div>`;
-  if (!LIVE) return head('活动与分组') + '<div class="card empty">演示版里不能建活动和分组，请在服务器上的网页里操作</div>';
-  const cs = campDraft(), groups = [...new Set(D.products.map(p => p.group).filter(Boolean))];
-  return head('活动与分组', '活动用来划定复盘的时间段，竞品组决定哪些商品放在一起比较') + `
-  <section class="card fade"><div class="card-h"><h2>活动</h2><div class="sp"></div><button class="btn sm" data-act="camp-add">＋ 新建活动</button></div><div class="card-b">
-    ${cs.length ? cs.map((c,i) => `<div class="camp" data-id="${esc(c.id||'')}">
-      <div class="camp-row"><label>活动名称<input class="input" name="name" maxlength="30" value="${esc(c.name)}" placeholder="例如 双12"></label>
-        <label>开始日期<input class="input num" type="date" name="start" value="${esc(c.start)}"></label><label>结束日期<input class="input num" type="date" name="end" value="${esc(c.end)}"></label>
-        <button class="btn sm danger" data-act="camp-del" data-i="${i}">删除活动</button></div>
-      ${c.phases.map((ph,j) => `<div class="camp-row phase"><label>阶段名称<input class="input" name="pname" maxlength="12" value="${esc(ph.name)}" placeholder="例如 预售"></label>
-        <label>开始日期<input class="input num" type="date" name="pstart" value="${esc(ph.start)}"></label><label>结束日期<input class="input num" type="date" name="pend" value="${esc(ph.end)}"></label>
-        <button class="btn sm" data-act="phase-del" data-i="${i}" data-j="${j}">删除阶段</button></div>`).join('')}
-      <button class="btn sm" data-act="phase-add" data-i="${i}">＋ 加一个阶段</button></div>`).join('')
-      : '<div class="empty">还没有活动。建一个活动后，首页会按它的起止日期算活动前价格、活动期最低价和降幅</div>'}
-    <div class="field"><div class="err" id="camp-err" hidden></div></div>
-    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn primary" data-act="camp-save">保存活动</button><span class="muted sm">阶段可以不填。填了以后，首页日历会在日期上方标出预售、开门红这些阶段。建活动不影响采集</span></div></div></section>
-  <section class="card fade" style="margin-top:16px"><div class="card-h"><h2>竞品组和代表规格</h2><div class="sp"></div><span class="muted sm">改完自动保存</span></div>
+  if (!LIVE) return head('分组与代表规格') + '<div class="card empty">演示版里不能改分组，请在服务器上的网页里操作</div>';
+  const groups = [...new Set(D.products.map(p => p.group).filter(Boolean))];
+  return head('分组与代表规格', '竞品组决定首页复盘哪些商品放在一起比较，代表规格决定用哪个规格的价格代表这个商品') + `
+  <section class="card fade"><div class="card-h"><h2>竞品组和代表规格</h2><div class="sp"></div><span class="muted sm">改完自动保存</span></div>
     <div class="tbl-wrap"><table><thead><tr><th>商品</th><th>竞品组</th><th>代表规格（首页用它的价格代表这个商品）</th></tr></thead><tbody>${D.products.map(p => { const img = coverOf(p);
       return `<tr><td><div class="cell-prod">${img ? `<img class="thumb" src="${IMG[img]}" alt="">` : '<div class="thumb ph">待采</div>'}<div><div class="t">${esc(p.title || '标题待首次采集')}</div><div class="muted sm">${esc(p.shop || '')}</div></div></div></td>
         <td><input class="input" list="group-list" data-meta="group" maxlength="20" value="${esc(p.group)}" placeholder="例如 淡斑精华" aria-label="竞品组" style="width:160px"></td>
@@ -883,12 +983,15 @@ function route(){
   if (parts[0]==='products' && parts[1]) { html = pages.product(parts[1]); crumb = '<a href="#/products">商品</a> / <b>商品详情</b>'; }
   else if (ORG && parts[0]==='shops' && parts[1]) { html = pages.shop(parts[1]); crumb = '<a href="#/shops">竞品店铺</a> / <b>店铺详情</b>'; }
   else if (parts[0]==='review') { html = pages.review(parts[1]); crumb = '<b>待审核</b>'; }
+  else if (parts[0]==='campaigns' && parts[1]) { const c = (D.campaigns||[]).find(x => x.id === parts[1]);
+    html = parts[1]==='new' ? campForm() : parts[2]==='edit' ? campForm(parts[1]) : pages.campaign(parts[1]);
+    crumb = `<a href="#/campaigns">监测活动</a> / <b>${parts[1]==='new' ? '新建' : esc(c ? c.name : '活动')}${parts[2]==='edit' ? ' / 编辑' : ''}</b>`; }
   else { const key = parts[0]==='settings' ? path : parts[0]; html = (pages[key]||pages.dashboard)(null, q);
-    crumb = `<b>${({dashboard:'活动复盘',shops:'竞品店铺','settings/brands':'设置 / 品牌管理','settings/campaigns':ORG?'设置 / 活动期':'设置 / 活动与分组',products:'商品',changes:'变化记录',batches:'采集记录','settings/collect':'设置 / 采集设置','settings/account':'设置 / 淘宝账号','settings/members':'设置 / 成员与日志'})[key]||'活动复盘'}</b>`; }
+    crumb = `<b>${({dashboard:'活动复盘',shops:'竞品店铺','settings/brands':'设置 / 品牌管理','settings/campaigns':ORG?'设置 / 活动期':'设置 / 分组与代表规格',campaigns:'监测活动',products:'商品',changes:'变化记录',batches:'采集记录','settings/collect':'设置 / 采集设置','settings/account':'设置 / 淘宝账号','settings/members':'设置 / 成员与日志'})[key]||'活动复盘'}</b>`; }
   if (!S.friendOn && S.user==='member') { html = head('账号已停用', '') + '<div class="card empty">你的账号已被所有者停用，联系所有者恢复</div>'; }
   document.getElementById('page').innerHTML = html; document.getElementById('crumb').innerHTML = crumb; renderNav(path);
 }
-window.addEventListener('hashchange', async () => { EDIT = null; CAMP_EDIT = null; if (LIVE) { try { await reload(); } catch {} } route(); window.scrollTo(0,0); });
+window.addEventListener('hashchange', async () => { EDIT = null; CAMP_EDIT = null; CF = null; if (LIVE) { try { await reload(); } catch {} } route(); window.scrollTo(0,0); });
 document.addEventListener('click', e => {
   const st = e.target.closest('[data-car-step]'); if (st) { const car = st.closest('.car'); carGo(car, +car.dataset.i + +st.dataset.carStep); return; }
   const gt = e.target.closest('[data-car-go]'); if (gt) { carGo(gt.closest('.car'), +gt.dataset.carGo); return; }
@@ -924,6 +1027,33 @@ document.addEventListener('click', e => {
     if (a==='xlsx') exportXlsx();
     if (a==='recap-xlsx') { if (!LIVE) { toast('演示版不能导出复盘Excel'); return; }
       const k = dashPick(); location.href = 'api/recap.xlsx?c=' + encodeURIComponent(k.c) + (k.g === '*' ? '' : '&g=' + encodeURIComponent(k.g)); }
+    if (a==='cf-name') { readCF(); CF.name = btn.dataset.v; route(); }
+    if (a==='cf-phase') { readCF(); CF.phases.push({name: btn.dataset.v, start: '', end: ''}); route(); }
+    if (a==='cf-phase-del') { readCF(); CF.phases.splice(+btn.dataset.j, 1); route(); }
+    if (a==='cf-shop') { readCF(); const i = CF.shops.findIndex(x => x.url === btn.dataset.url);
+      if (i >= 0) CF.shops.splice(i, 1); else CF.shops.push({url: btn.dataset.url, keyword: '', top: 10}); route(); }
+    if (a==='cf-shop-add') { readCF(); const raw = document.getElementById('cf-newshop').value.trim(); let host = '';
+      try { host = new URL(raw.includes('://') ? raw : 'https://' + raw).hostname; } catch {}
+      if (!/^[a-z0-9-]+\.(tmall|taobao)\.com$/.test(host) || /^(detail|item|www)\./.test(host)) { toast('要填天猫或淘宝的店铺首页链接'); return; }
+      if (!CF.shops.some(x => x.url === `https://${host}/`)) CF.shops.push({url: `https://${host}/`, keyword: '', top: 10}); route(); }
+    if (a==='cf-link') { readCF(); const id = idOf(btn.dataset.url), i = CF.links.findIndex(u => idOf(u) === id);
+      if (i >= 0) CF.links.splice(i, 1); else CF.links.push(btn.dataset.url); route(); }
+    if (a==='cf-save') { readCF(); const err = document.getElementById('cf-err');
+      const msg = !CF.name ? '要填活动名称' : !CF.start || !CF.end || CF.start > CF.end ? '要填活动日期，开始不能晚于结束'
+        : CF.phases.some(p => !p.name || !p.start || !p.end || p.start > p.end) ? '阶段要填名称和起止日期'
+        : !CF.shops.length && !CF.links.length && !pastedLinks().length ? '至少锁定一家店铺或一个商品' : '';
+      if (msg) { err.hidden = false; err.textContent = msg; return; }
+      const me = {...CF, links: [...CF.links, ...pastedLinks()]}, cs = D.campaigns || [];
+      const list = CF.id ? cs.map(c => c.id === CF.id ? me : c) : [...cs, me];
+      saveCamps(list).then(saved => { const id = CF.id || saved[saved.length - 1].id; CF = null; toast('活动已保存'); location.hash = '#/campaigns/' + id; })
+        .catch(e => { err.hidden = false; err.textContent = e.message; }); }
+    if (a==='camp-ex') { const list = JSON.parse(JSON.stringify(D.campaigns)), c = list.find(x => x.id === btn.dataset.id), pid = btn.dataset.pid;
+      c.excluded = c.excluded.includes(pid) ? c.excluded.filter(x => x !== pid) : [...c.excluded, pid];
+      saveCamps(list).then(() => { route(); toast(c.excluded.includes(pid) ? '已排除，这个活动不再采它' : '已恢复采集'); }).catch(e => toast(e.message)); }
+    if (a==='camp-delete') { const c = D.campaigns.find(x => x.id === btn.dataset.id);
+      modal('删除活动', `<p>删除「${esc(c.name)}」？锁定的店铺和商品不再因为这个活动采集，已经采到的数据保留。</p>`, '删除', () => {
+        saveCamps(D.campaigns.filter(x => x.id !== c.id)).then(() => { toast('活动已删除'); location.hash = '#/campaigns'; }).catch(e => toast(e.message)); }); }
+    if (a==='camp-recap') { S.dash = {c: btn.dataset.id, g: '*'}; save(); location.hash = '#/dashboard'; }
     if (a==='camp-add') { readCamps(); CAMP_EDIT.push({id:'', name:'', start:'', end:'', phases:[]}); route(); }
     if (a==='camp-del') { readCamps(); CAMP_EDIT.splice(+btn.dataset.i, 1); route(); toast('点保存活动后才会真的删除'); }
     if (a==='phase-add') { readCamps(); CAMP_EDIT[+btn.dataset.i].phases.push({name:'', start:'', end:''}); route(); }
@@ -954,6 +1084,7 @@ document.addEventListener('change', e => {
   if (e.target.id==='brand-sel') { O.cur = e.target.value; saveO(); S.dash = {}; save(); if (/^#\/(shops|products)\//.test(location.hash)) location.hash = '#/' + location.hash.split('/')[1]; else route(); }
   if (e.target.id==='ck' && e.target.tagName==='SELECT') location.hash = '#/changes' + (e.target.value ? '?k='+encodeURIComponent(e.target.value) : '');
   if (e.target.dataset.mtype) EDIT.mechs[+e.target.dataset.mtype].type = e.target.value;
+  if (e.target.closest('#cf') && (['cf-start', 'cf-end', 'cf-paste'].includes(e.target.id) || e.target.dataset.shop === 'top')) { readCF(); route(); }
   if (e.target.id==='dash-c' || e.target.id==='dash-g') { S.dash = {c: document.getElementById('dash-c').value, g: document.getElementById('dash-g')?.value ?? '*'}; save(); route(); }
   if (e.target.dataset.meta) { const row = e.target.closest('tr'), sel = row.querySelector('[data-meta=main_sku]');
     api(`products/${sel.dataset.wid}/meta`, {group: row.querySelector('[data-meta=group]').value.trim(), main_sku: sel.value})
