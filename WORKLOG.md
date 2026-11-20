@@ -380,4 +380,4 @@
 - 起因：Chrome直接从项目`extension/`加载，Codex没提交的优惠行改动、Claude的0.2.0都曾在没准备好时可能被用上。用户选了这条改进先做。
 - 新增`tools/release-extension.sh`：`extension/`有没提交的改动就拒绝；语法检查和扩展测试过了才发；用`git archive`取已提交的版本，加上本机`config.local.js`，去掉`config.example.js`，写`RELEASE`记提交号，同步到`~/tmall-monitor-extension`。验证：故意改一行不提交，脚本拒绝；正式发布0.2.1（提交21c3828），发布目录的后台脚本和提交一致。
 - `docs/extension-setup.md`、`docs/project-map.md`、AGENTS.md同步。
-- 待用户：在`chrome://extensions`移除从项目加载的旧扩展，加载`~/tmall-monitor-extension`。注意移除前别让两个同时存在，到时间会各采一轮。新加载的扩展本地记录是空的，下一轮时间会重新排。
+- 用户已在Chrome里移除从项目加载的旧扩展，改加载`~/tmall-monitor-extension`，面板显示0.2.1、下一轮20:30。
