@@ -36,7 +36,7 @@
 ## 上线顺序
 
 - 服务器和扩展接口有改动时，先部署服务器，再让用户在`chrome://extensions`刷新扩展。反过来新扩展会调到旧服务器没有的接口，整轮失败。
-- 用户的Chrome直接从项目里的`extension/`文件夹加载扩展，文件一改就可能被用上，不只是刷新以后。改扩展时当作已经上线来对待。
+- 用户的Chrome从发布目录`~/tmall-monitor-extension`加载扩展，项目里`extension/`改了不会被用上。上线扩展：提交，跑`bash tools/release-extension.sh`，再请用户在`chrome://extensions`刷新。
 - 部署前用`git show <上次部署的提交>:<文件>`和服务器上的文件对比，一致再覆盖，旧文件留`.bak-<日期>`。改了`collector/*.py`要重启`tmall-monitor-web`。
 
 ## 还没做完

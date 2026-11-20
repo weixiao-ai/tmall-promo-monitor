@@ -374,3 +374,10 @@
 - 新增`docs/project-map.md`（目的、生效的决定、现在怎么跑、上线顺序、放弃的方向），AGENTS.md第一条指向它；新增运营用的`docs/user-guide.md`；工单03的T7标为已被取代。
 - 验证：Python测试80条（新增6条回归）、Node 5条、浏览器12条全过；对抗测试复跑，服务器剩下的2条是故意不改的旧格式和按设计换算的shop_id链接，扩展后台场景全部按预期继续采；本地网页上在链接框打字后直接点保存，一次保存成功。部署了`web.py`、`ingest.py`、`notify.py`和网页，旧文件`.bak-20261120d`，今晚这一轮仍是11个商品、读榜0家。
 - 待用户：刷新扩展到0.2.1。
+
+## 2026-11-20 晚 扩展改从发布目录加载（Claude）
+
+- 起因：Chrome直接从项目`extension/`加载，Codex没提交的优惠行改动、Claude的0.2.0都曾在没准备好时可能被用上。用户选了这条改进先做。
+- 新增`tools/release-extension.sh`：`extension/`有没提交的改动就拒绝；语法检查和扩展测试过了才发；用`git archive`取已提交的版本，加上本机`config.local.js`，去掉`config.example.js`，写`RELEASE`记提交号，同步到`~/tmall-monitor-extension`。验证：故意改一行不提交，脚本拒绝；正式发布0.2.1（提交21c3828），发布目录的后台脚本和提交一致。
+- `docs/extension-setup.md`、`docs/project-map.md`、AGENTS.md同步。
+- 待用户：在`chrome://extensions`移除从项目加载的旧扩展，加载`~/tmall-monitor-extension`。注意移除前别让两个同时存在，到时间会各采一轮。新加载的扩展本地记录是空的，下一轮时间会重新排。
