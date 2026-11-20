@@ -1,7 +1,7 @@
 // 天猫竞品采集：在正常打开的Chrome里按时打开商品页，读页面数据和首屏截图，上传到服务器。
 // 不控制浏览器、不改页面，登录就是这个Chrome里本人扫码的登录。遇到登录页或验证就停下这一轮，不自己处理。
 importScripts('config.local.js');
-importScripts('shop-top-items.js', 'shop-page.js', 'coupon-rows.js');
+importScripts('shop-top-items.js');
 const CFG = self.TPM_CONFIG || {};
 const SLOTS = CFG.slots || [[0, 30], [12, 0], [20, 30]];  // 北京时间；config.local.js可以改，服务器那台错开15分钟
 const LATE_LIMIT = 15 * 60e3;                 // 浏览器晚开超过15分钟，这个时段就不补了
@@ -133,7 +133,17 @@ function readPage() {
   const res = window.__ICE_APP_CONTEXT__?.loaderData?.home?.data?.res || null;
   // 收货地址、账号专属提示不带出页面
   const clean = res ? JSON.parse(JSON.stringify(res, (k, v) => (k === 'deliveryVO' || k === 'headAtmosphereBeltVO') ? undefined : v)) : null;
-  return {res: clean, head: text.slice(0, 6000), verify, verifyWhy, verifyNote, hiddenWhy, loginText: /亲，请登录|登录后查看/.test(text.slice(0, 1600))};
+  const rows = [];
+  for (const lab of document.querySelectorAll('[class*="enjoyedLabel"]')) {
+    const label = (lab.innerText || '').replace(/[:：\s]/g, '');
+    const items = [];
+    for (const el of lab.parentElement.children) {
+      if (el === lab) continue;
+      for (const t of (el.innerText || '').split('\n')) { const x = t.trim(); if (x && !items.includes(x)) items.push(x); }
+    }
+    if (label) rows.push({label, items});
+  }
+  return {res: clean, head: text.slice(0, 6000), verify, verifyWhy, verifyNote, hiddenWhy, loginText: /亲，请登录|登录后查看/.test(text.slice(0, 1600)), coupons: rows};
 }
 function readDesc() {
   if (window.__tpmDesc) return {source: 'getdesc', text: window.__tpmDesc};
@@ -231,7 +241,7 @@ async function collectOne(win, tabId, row, runId) {
       await log(`${row.watch_id} 首屏截图失败${attempt ? '（提到前面后重试）' : ''}：${e.message}`);
     }
   }
-  return {...base, status: 'ok', login_state: login, res: late.res, body_head: late.head, coupon_rows: readCouponRows(late.res?.componentsVO),
+  return {...base, status: 'ok', login_state: login, res: late.res, body_head: late.head, coupon_rows: late.coupons,
           desc_text: desc ? desc.text : '', desc_source: desc ? desc.source : 'not_seen', screenshot: shot,
           observed_at: new Date().toISOString(), page_seconds: Math.round((Date.now() - t0) / 100) / 10};
 }
@@ -306,78 +316,37 @@ async function runRound({reason, limit = 0}) {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg && msg.cmd === 'shop-read') {
-    readShopRanking(msg.url, msg.keyword).then(reply, () => reply({status: 'read_failed'}));
-    return true;
-  }
+  if (msg && msg.cmd === 'shop-read') { readShopRanking(msg.url, msg.keyword); reply({started: true}); }
   if (msg && msg.cmd === 'run') { runRound({reason: msg.limit ? `手动试采${msg.limit}个` : '手动采一轮', limit: msg.limit || 0}); reply({started: true}); }
   if (msg && msg.cmd === 'schedule') { schedule().then(() => reply({ok: true})); return true; }
 });
 
-/* ---------- 工单03：手动店铺读榜原型，与定时商品采集分开，不上传 ---------- */
-let shopReading = false;
-const shopLoginGates = new Map();
-chrome.tabs.onUpdated.addListener((tabId, change) => {
-  if (shopReading && change.url && isLoginHost(change.url)) shopLoginGates.set(tabId, 'login_required');
+/* ---------- 试读店铺销量榜（工单03）：手动触发，结果只在面板里显示，不上传 ---------- */
+// 离定时采集30分钟以内不读，免得同一账号同时开两批淘宝页面
+const nearSlot = now => SLOTS.some(([h, m]) => {
+  const d = Math.abs((now / 60e3 + 480) % 1440 - (h * 60 + m));
+  return Math.min(d, 1440 - d) <= 30;
 });
-chrome.tabs.onRemoved.addListener(tabId => shopLoginGates.delete(tabId));
-
-async function readShopRanking(input, keyword = '') {
-  if (shopReading) return {status: 'trial_running'};
-  shopReading = true;
-  let tabId;
-  try {
-    let target;
-    try { target = TPMShop.identifyShop(TPMShop.salesUrl(input, keyword)); }
-    catch (_) { return {status: 'invalid_shop_url'}; }
-    const {shopReading: previous} = await chrome.storage.local.get('shopReading');
-    if (previous && Date.now() - previous < 60000) return {status: 'trial_running'};
-    await chrome.storage.local.set({shopReading: Date.now()});
-    // 实验记录中只保留公共路径和排序值；结果里的商品链接经白名单校验后完整保留。
-    const publicPage = new URL(target.url);
-    const order = publicPage.searchParams.get('orderType');
-    publicPage.search = '';
-    if (order === 'hotsell_desc') publicPage.searchParams.set('orderType', order);
-    const record = async event => {
-      const {shopExperiments = []} = await chrome.storage.local.get('shopExperiments');
-      shopExperiments.push({at: event.at, status: event.status, page: publicPage.href,
-        plannedPages: event.plannedPages || 0, openedPages: event.openedPages || 0,
-        itemCount: event.items?.length || 0});
-      await chrome.storage.local.set({shopExperiments: shopExperiments.slice(-100), shopResult: event});
-    };
-    const result = await TPMShop.runTrial(target.url, {
-      now: () => Date.now(),
-      state: async () => {
-        const s = await chrome.storage.local.get(['running', 'shopLastOpen']);
-        return {running: s.running && Date.now() - (s.running.beat || s.running) < STALE, lastOpen: s.shopLastOpen};
-      }, record,
-      open: async url => {
-        await chrome.storage.local.set({shopLastOpen: Date.now()});
-        const tab = await chrome.tabs.create({url, active: true});
-        tabId = tab.id;
-        return tabId;
-      },
-      read: async id => {
-        const tab = await chrome.tabs.get(id);
-        if (shopLoginGates.has(id) || isLoginHost(tab.url || '')) return {status: 'login_required'};
-        if (!tab.url || tab.url === 'about:blank') return {status: 'loading'};
-        const landing = new URL(tab.url);
-        if (/(^|\.)(tmall|taobao)\.com$/.test(landing.hostname) &&
-            /(?:^|[./])(captcha|punish|nocaptcha)(?:[./]|$)/i.test(landing.hostname + landing.pathname))
-          return {status: 'verification_required'};
-        const actual = TPMShop.identifyShop(tab.url);
-        if (!target.shopId && actual.host !== target.host)
-          return {status: 'unsupported_layout'};
-        const [read] = await chrome.scripting.executeScript({target: {tabId: id}, world: 'MAIN', func: TPMReadShopPage});
-        return read?.result || {status: 'loading'};
-      },
-      sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
-    }, SLOTS);
-    // 留着试读页供本人对照；登录/验证后不刷新、不换入口、不继续翻页。
-    return result;
-  } finally {
-    shopReading = false;
-    await chrome.storage.local.remove('shopReading');
-    if (tabId) shopLoginGates.delete(tabId);
+async function readShopRanking(input, keyword) {
+  const save = shopResult => chrome.storage.local.set({shopResult: {...shopResult, at: Date.now()}});
+  const {running, shopResult} = await chrome.storage.local.get(['running', 'shopResult']);
+  if (shopResult?.status === 'reading' && Date.now() - shopResult.at < 60e3) return;
+  if (running && Date.now() - (running.beat || running) < STALE) return save({status: 'collection_running'});
+  if (nearSlot(Date.now())) return save({status: 'near_slot'});
+  let url;
+  try { url = TPMShop.salesUrl(input, keyword); } catch (e) { return save({status: 'bad_url'}); }
+  await save({status: 'reading'});
+  // 打开的页面留着，方便本人对照，遇到登录或滑块也由本人处理
+  const tab = await chrome.tabs.create({url, active: true});
+  const t0 = Date.now();
+  while (Date.now() - t0 < 30e3) {
+    await new Promise(r => setTimeout(r, 500));
+    const {url: landed} = await chrome.tabs.get(tab.id);
+    if (isLoginHost(landed)) return save({status: 'login_required'});
+    const page = await exec(tab.id, readPage).catch(() => null);
+    if (page?.verify) return save({status: 'verification_required'});
+    const list = await exec(tab.id, () => window.__tpmShopList).catch(() => null);
+    if (list) return save(TPMShop.checkList(list, url, landed));
   }
+  return save({status: 'timeout'});
 }

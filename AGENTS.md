@@ -12,6 +12,7 @@
 - 页面变化异步发生，切换SKU后核对所选SKU、价格、优惠和图片全部更新再入库。
 - 仅采图链接不能证明图片内容未变；未下载校验时不生成内容哈希或声称已检测图片变化。
 - 非平凡改动更新WORKLOG.md，运行与风险匹配的验证。
+- 代码写法（2026-11-20用户定，起因是工单03第二轮代码防御过度、注释过多）：同一件事只检查一次；不为不会出现的输入、自己人手动操作的功能写防护和白名单；不留走不到的分支和没人读的存储；注释只写代码看不出来的原因，不复述代码、不写承诺；测试花在有业务风险的地方。
 - 分工（2026-11-13晚用户改定）：采集代码、服务器操作也由Claude直接做，不再派给Codex。例外（2026-11-14用户定）：采集登录稳定性交给Codex，见`docs/tickets/02-login-stability.md`。2026-11-20用户定：按店铺自动取销量靠前商品的探索交给Codex，见`docs/tickets/03-shop-top-items.md`，接入服务器、扩展和网页仍由Claude做。工单在`docs/tickets/`，当前阶段和已定决策见`docs/data-model-draft-20261113.md`第0节和第7节。服务器为`root@8.159.157.142`，本机SSH密钥可直连，代码在`/opt/tmall-promo-monitor/feasibility`。
 - 天猫商品页首屏数据在`window.__ICE_APP_CONTEXT__.loaderData.home.data.res`，结构同`pcdetail.data.adjust`的data，带全部规格价格；详情图来自`mtop.taobao.detail.getdesc`。其中`deliveryVO`、`getaddresslist`含收货地址，`plusViewVO.headAtmosphereBeltVO`是账号专属提示，都不保存。
 - 比较图片前后版本时，两边必须用同一种取图规则（都取原图）。下午旧样例存的是`_q50.jpg_.webp`压缩图，和现在的原图哈希不同，不能据此判定换图。

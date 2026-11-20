@@ -91,6 +91,13 @@ class IngestTest(unittest.TestCase):
         self.assertEqual((d / 'first-screen.jpg').read_bytes(), JPEG)
         self.assertNotIn('body_head', json.dumps(rec, ensure_ascii=False))
 
+    def test_ok_item_keeps_first_screen_components_for_coupon_check(self):
+        page = res()
+        page['componentsVO'] = {'extensionInfoVO': {'infos': [{'type': 'DAILY_COUPON', 'items': [{'text': ['满200减25']}]}]}}
+        self.ing.item(self.ok_item(res=page))
+        saved = json.loads((self.root / 'full' / RUN / 'w001' / 'components.json').read_text())
+        self.assertEqual(saved, page['componentsVO'])
+
     def test_countdown_copy_of_coupon_not_stored_as_separate_promo(self):
         self.ing.item(self.ok_item(coupon_rows=[{'label': '已享受', 'items': ['超级立减68元', '17元红包', '17元红包21:38']}]))
         rec = json.loads((self.root / 'full' / RUN / 'w001' / 'observation.json').read_text())

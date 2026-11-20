@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "天猫竞品采集",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "在正常使用的Chrome里，按北京时间0:30、12:00、20:30打开监测清单里的天猫商品页，读取页面数据和首屏截图，上传到竞品监测服务器。",
   "permissions": [
     "alarms",

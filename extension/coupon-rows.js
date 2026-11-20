@@ -1,7 +1,8 @@
-// 商品详情首屏。分组、顺序和文案取自页面随文档下发的componentsVO。
+// 从商品首屏数据componentsVO读「已享受／可再享」两行。还在和页面上读到的两行逐个核对，扩展暂不使用（工单03）。
 function readCouponRows(components) {
   const groups = components?.extensionInfoVO?.infos || [];
-  if (!groups.some(g => String(g.hitCanBeEnjoyedAgainAbTest) === 'true')) return [];
+  // 只有分到淘宝这个实验的页面才分「已享受／可再享」两行；没分到时返回null，和「没有优惠」的空数组区分开
+  if (!groups.some(g => String(g.hitCanBeEnjoyedAgainAbTest) === 'true')) return null;
   function texts(types) {
     const group = groups.find(g => types.includes(g.type));
     return (group?.items || []).map(item => {

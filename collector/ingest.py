@@ -130,6 +130,9 @@ class Ingest:
                 rec['verify_screenshot'] = 'verify-screen.jpg'
             if isinstance(p.get('verify_note'), str):
                 rec['verify_note'] = p['verify_note'][:800]
+        if 'observation' in rec and isinstance(p['res'].get('componentsVO'), dict):
+            # 首屏组件原样留一份，用来离线核对优惠行改读网络数据（工单03）
+            write_json(dest / 'components.json', p['res']['componentsVO'])
         rec['ended_at'] = utc()
         write_json(dest / 'observation.json', rec)
         return {'watch_id': rec['watch_id'], 'status': rec['status'], 'images_failed': rec.get('images_failed')}
