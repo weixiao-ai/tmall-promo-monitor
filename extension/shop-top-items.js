@@ -36,11 +36,13 @@
     } catch (e) { return false; }
   };
 
-  // 片段开头的注释里有店铺编号和卖家编号；商品按片段里的顺序就是销量名次
+  // 商品按片段里的顺序就是销量名次
   function parseList(html, doc) {
-    const id = name => html.match(new RegExp(name + '\\D{0,12}(\\d+)'))?.[1] || null;
     const template = doc.createElement('template');
     template.innerHTML = html;
+    // 店铺编号和卖家编号：Codex实测能读到的版本是先找同名隐藏字段，没有再找「shop_id: 123」这种写法
+    const id = name => template.content.querySelector(`[name="${name}"]`)?.getAttribute('value') ||
+      html.match(new RegExp(name + '["\'\\s]*[:=]["\'\\s]*(\\d+)', 'i'))?.[1] || null;
     const list = template.content.querySelector('.J_TItems');
     const empty = html.includes('没找到符合条件的商品');
     const items = [...(list ? list.querySelectorAll('dl.item') : [])].slice(0, 10).map((card, i) => {
@@ -60,7 +62,7 @@
   function checkList(list, requestedUrl, landedUrl) {
     if (list.status !== 'ok') return list;
     const wantId = new URL(requestedUrl).hostname.match(/^shop(\d+)\./)?.[1];
-    if (!list.shopId || (wantId && wantId !== list.shopId)) return {status: 'shop_mismatch'};
+    if (!list.shopId || (wantId && wantId !== list.shopId)) return {status: 'shop_mismatch', shopId: list.shopId};
     if (rawKeyword(requestedUrl) !== rawKeyword(landedUrl)) return {status: 'keyword_lost'};
     return list;
   }

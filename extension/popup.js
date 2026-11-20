@@ -12,14 +12,14 @@ async function render() {
 const shopStatus = {
   reading: '正在读，打开的页面不要关。', ok: '销量前10名如下，可以和打开的页面对照。',
   empty: '店内搜索没有结果。', unknown_layout: '列表结构认不出来，淘宝可能改了页面，没有读出排名。',
-  shop_mismatch: '列表里的店铺编号和输入的店铺对不上。', keyword_lost: '跳转后搜索词丢了，读到的不是这个词的榜单。',
+  shop_mismatch: '列表里的店铺编号和输入的店铺对不上（编号为空就是没读到）。', keyword_lost: '跳转后搜索词丢了，读到的不是这个词的榜单。',
   login_required: '跳到了登录页，在打开的页面里登录后再试。', verification_required: '出现滑块或验证，在打开的页面里本人处理后再试。',
   collection_running: '正在定时采集，等采完再试。', near_slot: '离定时采集不到30分钟，过了再试。',
   bad_url: '请填天猫或淘宝店铺首页链接。', timeout: '30秒内没等到销量列表。',
 };
 function showShopResult(r) {
   const lines = [`${bj(r.at)} ${shopStatus[r.status]}`];
-  if (r.shopId) lines.push(`店铺编号${r.shopId}，卖家编号${r.sellerId || '无'}`);
+  if (r.status === 'ok' || r.status === 'shop_mismatch') lines.push(`列表里的店铺编号：${r.shopId || '空'}，卖家编号：${r.sellerId || '空'}`);
   for (const item of r.items || []) lines.push(`${item.rank}. ${item.title}\n编号${item.itemId} ¥${item.priceText}\n${item.sourceUrl}`);
   document.getElementById('shop-result').textContent = lines.join('\n');
 }

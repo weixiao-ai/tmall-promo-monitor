@@ -11,6 +11,9 @@ const check = (name, ok) => results.push((ok ? 'PASS ' : 'FAIL ') + name);
   check('取前10个，名次按片段顺序', list.items.length === 10 && list.items[0].rank === 1 && list.items[9].itemId === '109');
   check('读出店铺编号和卖家编号', list.shopId === '1001' && list.sellerId === '2002');
   check('商品链接完整保留入口参数', list.items[0].sourceUrl === 'https://detail.tmall.com/item.htm?id=100&spm=a1z10');
+  const hidden = '<input name="shop_id" type="hidden" value="68491548"><input name="seller_id" type="hidden" value="749391658"><div class="J_TItems">' + card(1) + '</div>';
+  const h = TPMShop.parseList(hidden, document);
+  check('店铺编号写在隐藏字段里也读得到', h.shopId === '68491548' && h.sellerId === '749391658');
   check('搜索无结果', TPMShop.parseList('<strong>没找到符合条件的商品,换个条件或关键词试试吧。</strong>', document).status === 'empty');
   check('结构认不出来时不当成空榜', TPMShop.parseList('<div>别的东西</div>', document).status === 'unknown_layout');
 
