@@ -62,5 +62,49 @@ class CampaignFlowTest(unittest.TestCase):
         self.assertEqual((web.shops_due(), web.due_rows()), ([], []))
 
 
+    def test_bad_card_skipped_rest_of_ranking_kept(self):
+        self.save(links=[])
+        hk = {'rank': 1, 'itemId': '1', 'title': '天猫国际', 'sourceUrl': 'https://detail.tmall.hk/hk/item.htm?id=1'}
+        out = web.save_ranking({'key': web.shops_due()[0]['key'], 'status': 'ok', 'items': [hk, item(2, '17798564300')]})
+        self.assertEqual(out, {'new': 1, 'skipped': 1})
+        self.assertEqual([r['product_id'] for r in web.due_rows()], ['17798564300'])
+
+    def test_ranking_for_shop_removed_meanwhile_is_ignored_not_error(self):
+        self.save()
+        key = web.shops_due()[0]['key']
+        c = web.load_json(web.CAMPAIGNS, [])[0]
+        self.save(id=c['id'], shops=[])
+        self.assertEqual(web.save_ranking({'key': key, 'status': 'ok', 'items': [item(1, '17798564300')]})['new'], 0)
+
+    def test_failed_reading_does_not_replace_good_ranking_of_the_day(self):
+        self.save(links=[])
+        key = web.shops_due()[0]['key']
+        web.save_ranking({'key': key, 'status': 'ok', 'items': [item(1, '17798564300')]})
+        web.save_ranking({'key': key, 'status': 'unknown_layout', 'items': []})
+        self.assertEqual(web.load_rankings()[key][0]['status'], 'ok')
+
+    def test_removing_shop_stops_its_ranked_products(self):
+        c = self.save()
+        web.save_ranking({'key': web.shops_due()[0]['key'], 'status': 'ok', 'items': [item(1, '17798564300')]})
+        self.save(id=c['id'], shops=[], excluded=['17798564300'])
+        c = web.load_json(web.CAMPAIGNS, [])[0]
+        self.assertEqual((c['members'], c['excluded']), ({}, []))
+        self.assertEqual([r['product_id'] for r in web.due_rows()], ['526498885740'])
+
+    def test_more_than_100_products_all_registered(self):
+        links = [f'https://detail.tmall.com/item.htm?id={600000000000 + i}' for i in range(120)]
+        self.save(shops=[], links=links[:50])
+        web.add_products('\n'.join(links))
+        self.assertEqual(len(web.read_watchlist(web.WATCHLIST)), 121)
+
+    def test_shop_links_normalized_and_non_shop_pages_rejected(self):
+        shop = lambda u: self.save(shops=[{'url': u, 'keyword': '  净水器 ', 'top': 10}])['shops'][0]
+        self.assertEqual(shop('https://store.taobao.com/shop/view_shop.htm?shop_id=68491548')['url'], 'https://shop68491548.taobao.com/')
+        self.assertEqual(shop('xiaomi.tmall.com/search.htm?q=1'), {'url': 'https://xiaomi.tmall.com/', 'keyword': '净水器', 'top': 10})
+        for bad in ('https://s.taobao.com/search?q=olay', 'https://login.taobao.com/', 'https://list.tmall.com/x', 'https://detail.tmall.com/item.htm?id=1'):
+            with self.assertRaises(ValueError):
+                shop(bad)
+
+
 if __name__ == '__main__':
     unittest.main()

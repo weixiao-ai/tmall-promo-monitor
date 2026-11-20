@@ -271,23 +271,30 @@ async function runRound({reason, limit = 0}) {
       }
       if (opened++) await sleep(8000 + Math.random() * 7000);
     };
-    // 先读监测活动锁定的店铺销量榜（每家店每天一次），进榜的商品服务器会加进这一轮的清单
-    const {shops} = limit ? {shops: []} : await call('GET', '/api/ingest/shops');
+    // 先读监测活动锁定的店铺销量榜（每家店每天一次），进榜的商品服务器会加进这一轮的清单。
+    // 一家店读不出来或上传被拒只跳过这家店，下一轮再读；只有登录、滑块、电脑睡眠才停整轮
+    let shops = [], stoppedAt = null;
+    if (!limit) {
+      try { ({shops} = await call('GET', '/api/ingest/shops')); }
+      catch (e) { if (e instanceof Slept) throw e; await log(`取要读榜的店铺失败：${e.message}，这一轮只采商品`); }
+    }
     for (const s of shops) {
+      const name = `${s.url}${s.keyword ? `（${s.keyword}）` : ''}`;
       try {
         await page();
         const r = await readShopList(tabId, TPMShop.salesUrl(s.url, s.keyword));
-        const name = `${s.url}${s.keyword ? `（${s.keyword}）` : ''}`;
-        if (r.status === 'login_required' || r.status === 'verification_required') { stopped = r.status; await log(`读榜 ${name}：${r.status}，这一轮停下`); break; }
+        if (r.status === 'login_required' || r.status === 'verification_required') {
+          stopped = r.status; stoppedAt = 'shops'; await log(`读榜 ${name}：${r.status}，这一轮停下`); break;
+        }
         if (r.status === 'timeout') { await log(`读榜 ${name}：30秒没等到列表，下一轮再读`); continue; }
         const out = await call('POST', '/api/ingest/ranking', {key: s.key, ...r});
-        await log(`读榜 ${name}：${r.status}${r.items ? `，前${r.items.length}名，新进${out.new}个` : ''}`);
+        await log(`读榜 ${name}：${r.status}${r.items ? `，前${r.items.length}名，新进${out.new}个` : ''}${out.skipped ? `，${out.skipped}个链接采不了已跳过` : ''}`);
       } catch (e) {
-        if (!(e instanceof Slept)) throw e;
+        if (!(e instanceof Slept)) { await log(`读榜 ${name} 出错：${e.message}，跳过这家店`); continue; }
         stopped = 'interrupted';
         await log('读榜时电脑睡着了，这一轮停下，按中断上报');
         break;
-      }
+      } finally { await beat(); }
     }
     let rows = [];
     if (!stopped) ({rows} = await call('GET', '/api/ingest/watchlist'));
@@ -323,7 +330,7 @@ async function runRound({reason, limit = 0}) {
       await log(`${row.watch_id} ${saved.status}${saved.images_failed ? `（${saved.images_failed}张图没下载成功）` : ''}`);
       if (!stopped && ['login_required', 'verification_required', 'login_unconfirmed'].includes(rec.status)) stopped = rec.status;
     }
-    const out = await call('POST', '/api/ingest/finish', {run_id: runId, products, stopped, agent: CFG.agent});
+    const out = await call('POST', '/api/ingest/finish', {run_id: runId, products, stopped, stopped_at: stoppedAt, agent: CFG.agent});
     finished = true;
     const ok = products.filter(p => p.status === 'complete' || p.status === 'partial').length;
     await chrome.storage.local.set({last: {runId, at: Date.now(), ok, total: products.length, stopped}});
@@ -366,7 +373,8 @@ async function readShopRanking(input, keyword) {
   await save({status: 'reading'});
   // 打开的页面留着，方便本人对照，遇到登录或滑块也由本人处理
   const tab = await chrome.tabs.create({url, active: true});
-  await save(await readShopList(tab.id, url, false));
+  // 本人中途关掉页面等情况会出错，要回写结果，不然面板一直显示正在读
+  await save(await readShopList(tab.id, url, false).catch(() => ({status: 'read_failed'})));
 }
 
 // 在标签页里打开店铺销量页，等hook.js截到列表。定时采集和试读共用
@@ -384,7 +392,8 @@ async function readShopList(tabId, url, navigate = true) {
     const page = await exec(tabId, readPage).catch(() => null);
     if (page?.verify) return {status: 'verification_required'};
     const list = await exec(tabId, () => window.__tpmShopList).catch(() => null);
-    if (list) return TPMShop.checkList(list, url, landed);
+    // 换店时上一家店的旧页面可能还在、还晚到一份列表；列表所在页面和标签页当前域名一致才算这家店的
+    if (list && new URL(list.page).host === new URL(landed).host) return TPMShop.checkList(list, url, landed);
   }
   return {status: 'timeout'};
 }

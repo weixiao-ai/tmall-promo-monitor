@@ -16,6 +16,7 @@ const shopStatus = {
   login_required: '跳到了登录页，在打开的页面里登录后再试。', verification_required: '出现滑块或验证，在打开的页面里本人处理后再试。',
   collection_running: '正在定时采集，等采完再试。', near_slot: '离定时采集不到30分钟，过了再试。',
   bad_url: '请填天猫或淘宝店铺首页链接。', timeout: '30秒内没等到销量列表。',
+  read_failed: '页面被关掉或读取出错，没读出来。',
 };
 function showShopResult(r) {
   const lines = [`${bj(r.at)} ${shopStatus[r.status]}`];

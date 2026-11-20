@@ -24,8 +24,8 @@
       : `${shop.origin}/search.htm?orderType=hotsell_desc`;
   }
 
-  // 搜索词是GBK编码，URLSearchParams会按UTF-8解坏，所以比较编码后的原文
-  const rawKeyword = url => (new URL(url).search.match(/[?&]keyword=([^&]*)/)?.[1] || '').toUpperCase();
+  // 搜索词是GBK编码，URLSearchParams会按UTF-8解坏，所以比较编码后的原文；空格可能被写成+
+  const rawKeyword = url => (new URL(url).search.match(/[?&]keyword=([^&]*)/)?.[1] || '').replace(/\+/g, '%20').toUpperCase();
 
   // 列表是页面用JSONP脚本请求 /i/asynSearch.htm 拿到的HTML片段
   // 页面每个请求都会过这里，地址写法怪也不能抛错，否则会弄坏页面自己的请求
@@ -45,13 +45,16 @@
       html.match(new RegExp(name + '["\'\\s]*[:=]["\'\\s]*(\\d+)', 'i'))?.[1] || null;
     const list = template.content.querySelector('.J_TItems');
     const empty = html.includes('没找到符合条件的商品');
-    const items = [...(list ? list.querySelectorAll('dl.item') : [])].slice(0, 10).map((card, i) => {
+    // 名次按卡片在列表里的位置算；个别卡片没有商品链接就跳过它，不影响其他名次。活动最多取前20名
+    const items = [];
+    [...(list ? list.querySelectorAll('dl.item') : [])].slice(0, 20).forEach((card, i) => {
       const a = card.querySelector('a.item-name');
-      const link = new URL(a.getAttribute('href'), 'https://detail.tmall.com/');
+      const link = a && new URL(a.getAttribute('href') || '', 'https://detail.tmall.com/');
+      if (!link?.searchParams.get('id')) return;
       const img = card.querySelector('dt img');
       const src = img?.getAttribute('data-ks-lazyload') || img?.getAttribute('src') || '';
-      return {rank: i + 1, itemId: link.searchParams.get('id'), title: a.textContent.trim(), sourceUrl: link.href,
-        priceText: card.querySelector('.c-price')?.textContent.trim() || '', imageUrl: src && new URL(src, 'https://x/').href};
+      items.push({rank: i + 1, itemId: link.searchParams.get('id'), title: a.textContent.trim(), sourceUrl: link.href,
+        priceText: card.querySelector('.c-price')?.textContent.trim() || '', imageUrl: src && new URL(src, 'https://x/').href});
     });
     // 片段里既没有商品也没有「没找到」提示，说明淘宝改了结构，不能当成空榜
     const status = items.length ? 'ok' : empty ? 'empty' : 'unknown_layout';

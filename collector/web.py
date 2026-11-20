@@ -39,7 +39,6 @@ CAMPAIGNS = Path('results/state/campaigns.json')
 META = Path('results/state/meta.json')
 RANKINGS = Path('results/rankings')
 RANK_STATUSES = {'ok', 'empty', 'unknown_layout', 'shop_mismatch', 'keyword_lost'}
-MAX_PRODUCTS = 100
 LOCK = threading.Lock()
 _cache = {'at': 0, 'key': None, 'state': None}
 
@@ -100,30 +99,34 @@ def shops_due():
 
 
 def save_ranking(p):
-    """扩展读到的一家店的销量榜：每天留一份；读成功就把进榜商品加进活动，并登记成可采的商品。"""
+    """扩展读到的一家店的销量榜：每天留一份；读成功就把进榜商品加进活动，并登记成可采的商品。
+    单条商品链接认不出（天猫国际、超市等现在采不了的）就跳过那一条；出错不能让扩展停掉整轮。"""
     key, status, today = str(p.get('key') or ''), p.get('status'), bj_today()
-    if key not in {x['key'] for x in schedule.shops_due(load_json(CAMPAIGNS, []), today, set())}:
-        raise ValueError('unknown_shop')
     if status not in RANK_STATUSES:
         raise ValueError('bad_status')
-    items = []
+    if key not in {x['key'] for x in schedule.shops_due(load_json(CAMPAIGNS, []), today, set())}:
+        return {'new': 0, 'skipped': 0, 'note': 'shop_not_in_campaign'}  # 读榜途中活动被改掉了
+    items, skipped = [], 0
     for x in (p.get('items') or [])[:20] if status == 'ok' else []:
         parsed, err = parse_link(str(x.get('sourceUrl') or ''))
         if err or parsed[1] != str(x.get('itemId')):
-            raise ValueError('bad_item')
+            skipped += 1
+            continue
         items.append({'rank': int(x['rank']), 'itemId': parsed[1], 'sourceUrl': parsed[0],
                       'title': str(x.get('title') or '')[:80], 'priceText': str(x.get('priceText') or '')[:20]})
     rec = {'key': key, 'status': status, 'read_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-           'shop_id': str(p.get('shopId') or '')[:20], 'seller_id': str(p.get('sellerId') or '')[:20], 'items': items}
+           'shop_id': str(p.get('shopId') or '')[:20], 'seller_id': str(p.get('sellerId') or '')[:20],
+           'items': items, 'skipped': skipped}
     with LOCK:
-        save_json(ranking_file(today, key), rec)
+        f = ranking_file(today, key)
+        if load_json(f, {}).get('status') == 'ok':
+            return {'new': 0, 'skipped': skipped, 'note': 'already_read_today'}  # 两台电脑都读了，留先到的好榜
+        save_json(f, rec)
         camps = load_json(CAMPAIGNS, [])
         new = schedule.apply_ranking(camps, key, items, today)
         save_json(CAMPAIGNS, camps)
-    urls = [x['sourceUrl'] for x in items if x['itemId'] in new]
-    for i in range(0, len(urls), 20):
-        add_products('\n'.join(urls[i:i + 20]))
-    return {'new': len(new)}
+    add_products('\n'.join(x['sourceUrl'] for x in items if x['itemId'] in new))
+    return {'new': len(new), 'skipped': skipped}
 
 
 def load_rankings():
@@ -479,7 +482,7 @@ def parse_link(raw):
 
 
 def add_products(text):
-    links = [x for x in re.split(r'\s+', text or '') if x][:20]
+    links = [x for x in re.split(r'\s+', text or '') if x]
     results, new_ids = [], []
     with LOCK:
         rows = read_watchlist(WATCHLIST)
@@ -495,16 +498,13 @@ def add_products(text):
             if pid in have:
                 results.append({'input': pid, 'ok': False, 'msg': '已经在监测'})
                 continue
-            if len(rows) >= MAX_PRODUCTS:
-                results.append({'input': pid, 'ok': False, 'msg': f'最多监测{MAX_PRODUCTS}个商品'})
-                continue
             n += 1
             row = dict.fromkeys(fields, '')
             row.update(watch_id=f'w{n:03d}', product_id=pid, source_url=url)
             rows.append(row)
             have.add(pid)
             new_ids.append(row['watch_id'])
-            results.append({'input': pid, 'ok': True, 'msg': '已添加，下一轮定时采集时会采', 'watch_id': row['watch_id']})
+            results.append({'input': pid, 'ok': True, 'msg': '已登记；要采它，在监测活动里勾选这个商品', 'watch_id': row['watch_id']})
         if new_ids:
             tmp = WATCHLIST.with_suffix('.tmp')
             with tmp.open('w', newline='') as f:
@@ -560,12 +560,29 @@ def span_of(x):
     return a, b
 
 
+NOT_SHOP_HOSTS = {'www', 'detail', 'item', 'list', 's', 'login', 'passport', 'cart', 'buy', 'member', 'chaoshi', 'pages',
+                  'store', 'shop', 'favorite', 'h5', 'm', 'i', 'world', 'ju', 'temai', 'trade', 'help', 'service'}
+
+
+def shop_url(raw):
+    """店铺链接统一成店铺首页：shop数字.taobao.com、带shop_id参数的店铺页、或品牌名.tmall.com。"""
+    u = urlsplit(raw if '://' in raw else 'https://' + raw)
+    host = (u.hostname or '').lower()
+    sid = parse_qs(u.query).get('shop_id', [''])[0]
+    m = re.fullmatch(r'shop(\d+)\.(taobao|tmall)\.com', host)
+    if m or (re.fullmatch(r'\d{5,15}', sid) and host.endswith(('.taobao.com', '.tmall.com'))):
+        return f'https://shop{m.group(1) if m else sid}.taobao.com/'
+    sub = host.split('.')[0]
+    if re.fullmatch(r'[a-z0-9-]+\.tmall\.com', host) and sub not in NOT_SHOP_HOSTS:
+        return f'https://{host}/'
+    raise ValueError('bad_shop_url')
+
+
 def save_campaigns(body):
     """整份替换监测活动列表。榜单读进来的商品（members）由服务器维护，网页上只能排除，不能直接改。"""
     items = body.get('campaigns')
     if not isinstance(items, list) or len(items) > 20:
         raise ValueError('bad_campaigns')
-    old = {c['id']: c for c in load_json(CAMPAIGNS, [])}
     out, ids = [], set()
     for i, c in enumerate(items):
         name = str(c.get('name', '')).strip()[:30]
@@ -584,13 +601,10 @@ def save_campaigns(body):
                 phases.append({'name': pname, 'start': a, 'end': b})
         shops = []
         for sh in (c.get('shops') or [])[:10]:
-            raw = str(sh.get('url') or '').strip()
-            host = urlsplit(raw if '://' in raw else 'https://' + raw).hostname or ''
-            if not re.fullmatch(r'[a-z0-9-]+\.(tmall|taobao)\.com', host) or host.startswith(('detail.', 'item.', 'www.')):
-                raise ValueError('bad_shop_url')
             if int(sh.get('top') or 0) not in (5, 10, 20):
                 raise ValueError('bad_top')
-            shops.append({'url': f'https://{host}/', 'keyword': str(sh.get('keyword') or '').strip()[:20], 'top': int(sh['top'])})
+            shops.append({'url': shop_url(str(sh.get('url') or '').strip()),
+                          'keyword': str(sh.get('keyword') or '').strip()[:20].strip(), 'top': int(sh['top'])})
         links = []
         for raw in (c.get('links') or [])[:50]:
             parsed, err = parse_link(str(raw))
@@ -598,14 +612,18 @@ def save_campaigns(body):
                 raise ValueError('bad_link')
             links.append({'product_id': parsed[1], 'url': parsed[0]})
         out.append({'id': cid, 'name': name, 'brand': str(c.get('brand') or '').strip()[:20], 'start': start, 'end': end,
-                    'phases': phases, 'shops': shops, 'links': links,
-                    'excluded': [str(x) for x in c.get('excluded') or [] if re.fullmatch(r'\d{6,20}', str(x))],
-                    'members': (old.get(cid) or {}).get('members', {})})
+                    'phases': phases, 'shops': shops, 'links': links, 'excluded': [str(x) for x in c.get('excluded') or []]})
     with LOCK:
+        # 榜单读进来的商品由服务器维护，在锁里取最新的，免得冲掉刚写进来的榜单。
+        # 删掉店铺或改了搜索词，这家店原来带进来的商品不再采；只调小前几名的，已进来的照采（2026-11-20定）
+        old = {c['id']: c for c in load_json(CAMPAIGNS, [])}
+        for c in out:
+            keys = {schedule.shop_key(s['url'], s['keyword']) for s in c['shops']}
+            c['members'] = {pid: m for pid, m in ((old.get(c['id']) or {}).get('members') or {}).items() if m['shop'] in keys}
+            have = {l['product_id'] for l in c['links']} | set(c['members'])
+            c['excluded'] = [x for x in dict.fromkeys(c['excluded']) if x in have]
         save_json(CAMPAIGNS, out)
-    urls = [l['url'] for c in out for l in c['links']]
-    for i in range(0, len(urls), 20):
-        add_products('\n'.join(urls[i:i + 20]))
+    add_products('\n'.join(l['url'] for c in out for l in c['links']))
     return out
 
 

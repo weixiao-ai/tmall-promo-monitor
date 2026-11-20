@@ -634,7 +634,7 @@ pages.batches = () => head('采集记录', '每一轮采集的结果；没采全
   <section class="card fade"><div class="tbl-wrap"><table><thead><tr><th>批次</th><th>时间</th><th>方式</th><th class="r">商品</th><th class="r">规格</th><th class="r">图片</th><th>结果</th><th>说明</th></tr></thead><tbody>${
     [...D.batches].reverse().map(b => `<tr><td class="num">${b.id}</td><td class="num">${fmtT(b.time)}</td><td>${esc(b.method)}</td><td class="r num">${b.products}</td><td class="r num">${b.skus}</td><td class="r num">${b.images}</td>
       <td>${b.status==='done'?'<span class="pill ok">完成</span>':b.status==='running'?'<span class="pill info">采集中</span>':'<span class="pill warn">部分完成</span>'}</td><td class="t2 sm">${esc(b.note)}</td></tr>`).join('')}</tbody></table></div></section>
-  <div class="note" style="margin-top:12px">${LIVE ? '服务器每天北京时间0:30、12:00、20:30各整轮采集一次；网页上新加的商品会马上单独采一次，也记在这张表里。页面每次切换都会重新读取最新数据。' : '这3轮是人工在浏览器里采的样例。服务器上的自动采集还没跑起来，跑起来以后每天按采集设置里的时间点各出一轮。'}</div>`;
+  <div class="note" style="margin-top:12px">${LIVE ? '采集电脑上的扩展按监测活动采：活动前7天每天1轮，活动期内每天0:30、12:00、20:30各1轮，没有活动的日子不采。页面每次切换都会重新读取最新数据。' : '这3轮是人工在浏览器里采的样例。服务器上的自动采集还没跑起来，跑起来以后每天按采集设置里的时间点各出一轮。'}</div>`;
 
 /* 品牌层级演示：竞品店铺、店铺详情、品牌管理 */
 pages.shops = () => {
@@ -825,13 +825,22 @@ function readCF(){
   f.querySelectorAll('[data-ph]').forEach(el => { CF.phases[+el.dataset.j][el.dataset.ph] = el.value.trim(); });
   f.querySelectorAll('[data-shop]').forEach(el => { CF.shops[+el.dataset.i][el.dataset.shop] = el.dataset.shop === 'top' ? +el.value : el.value.trim(); });
 }
+// 日期提示和每轮商品数估算：输入框失焦时只更新这两处，整页重画会把用户正要点的保存按钮换掉，那一下点击就丢了
+const cfDateHint = () => CF.start ? `${addDays(CF.start, -7)} 起每天采1轮，活动期内每天采3轮，活动结束后停采` : '活动开始前7天起每天采1轮，用来算活动前价格；活动期内每天采3轮';
+function cfEstimate(){
+  const est = CF.shops.reduce((n, s) => n + s.top, 0) + CF.links.length + pastedLinks().length;
+  return `每轮大约 ${est} 个商品，约 ${Math.ceil(est * 45 / 60)} 分钟；榜单每天会补进新进榜的商品，实际会多一些。${est > 40 ? '<b>商品偏多，打开的页面越多越容易弹滑块，建议少锁几家店或把前几名调小。</b>' : ''}`;
+}
 function campForm(id){
   const src = id && (D.campaigns || []).find(c => c.id === id);
   if (id && !src) return pages.campaign(id);
   if (!CF) CF = src ? {...JSON.parse(JSON.stringify(src)), links: src.links.map(l => l.url), paste: ''}
     : {id: '', name: '', brand: '', start: '', end: '', phases: [], shops: [], links: [], excluded: [], paste: ''};
   const brands = [...new Set((D.campaigns || []).map(c => c.brand).filter(Boolean))];
-  const linked = new Set(CF.links.map(idOf)), est = CF.shops.reduce((n, s) => n + s.top, 0) + CF.links.length + pastedLinks().length;
+  const linked = new Set(CF.links.map(idOf)), titled = D.products.filter(p => p.title);
+  // 粘贴进来、还没采到标题的商品也要列出来，不然编辑时取消不了
+  const picks = [...titled.map(p => ({url: p.url, id: p.id, text: esc(p.title) + `<span class="muted sm"> · ${esc(p.shop || '')}</span>`})),
+    ...CF.links.filter(u => !titled.some(p => p.id === idOf(u))).map(u => ({url: u, id: idOf(u), text: `商品 ${idOf(u)}<span class="muted sm"> · 还没采到标题</span>`}))];
   return head(id ? '编辑监测活动' : '新建监测活动', '能点选的都点选，新店铺、新商品再粘贴链接') + `<section class="card"><div class="card-b"><div class="form" id="cf" style="max-width:760px">
   <div class="field"><label for="cf-name">活动名称</label><div class="chips" style="margin-bottom:8px">${NAME_PRESETS.map(n =>
     `<button class="btn sm ${CF.name === n ? 'primary' : ''}" data-act="cf-name" data-v="${n}">${n}</button>`).join('')}</div>
@@ -839,7 +848,7 @@ function campForm(id){
   <div class="field"><label for="cf-brand">品牌（可不填）</label><input class="input" id="cf-brand" list="cf-brands" maxlength="20" value="${esc(CF.brand)}" placeholder="点开选以前填过的，或填新的">
     <datalist id="cf-brands">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
   <div class="field"><label>活动日期</label><div class="camp-row"><label>开始<input class="input num" type="date" id="cf-start" value="${CF.start}"></label><label>结束<input class="input num" type="date" id="cf-end" value="${CF.end}"></label></div>
-    <div class="hint">${CF.start ? `${addDays(CF.start, -7)} 起每天采1轮，活动期内每天采3轮，活动结束后停采` : '活动开始前7天起每天采1轮，用来算活动前价格；活动期内每天采3轮'}</div></div>
+    <div class="hint" id="cf-date-hint">${cfDateHint()}</div></div>
   <div class="field"><label>阶段（可不加）</label><div class="chips" style="margin-bottom:8px">${PHASE_PRESETS.map(n => `<button class="btn sm" data-act="cf-phase" data-v="${n}">＋ ${n}</button>`).join('')}</div>
     ${CF.phases.map((ph, j) => `<div class="camp-row phase"><label>阶段<input class="input" data-ph="name" data-j="${j}" maxlength="12" value="${esc(ph.name)}" style="width:110px"></label>
       <label>开始<input class="input num" type="date" data-ph="start" data-j="${j}" value="${ph.start}"></label><label>结束<input class="input num" type="date" data-ph="end" data-j="${j}" value="${ph.end}"></label>
@@ -852,11 +861,11 @@ function campForm(id){
     <div class="camp-row"><label>新店铺首页链接<input class="input" id="cf-newshop" placeholder="https://xxx.tmall.com/" style="width:280px"></label><button class="btn sm" data-act="cf-shop-add">加入</button></div>
     <div class="hint">每天第一轮先打开店铺按销量排序，取前几名；新进榜的商品加进来，掉出去的继续采到活动结束</div></div>
   <div class="field"><label>另外指定商品（可不选）</label>
-    <div style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-md);padding:4px 10px">${D.products.filter(p => p.title).map(p =>
-      `<label class="check-row"><input type="checkbox" data-act="cf-link" data-url="${esc(p.url)}" ${linked.has(p.id) ? 'checked' : ''}><span>${esc(p.title)}<span class="muted sm"> · ${esc(p.shop || '')}</span></span></label>`).join('') || '<div class="muted sm">还没有采过的商品</div>'}</div>
+    <div style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-md);padding:4px 10px">${picks.map(p =>
+      `<label class="check-row"><input type="checkbox" data-act="cf-link" data-url="${esc(p.url)}" ${linked.has(p.id) ? 'checked' : ''}><span>${p.text}</span></label>`).join('') || '<div class="muted sm">还没有采过的商品</div>'}</div>
     <label for="cf-paste" style="margin-top:10px">新商品链接，一行一个</label><textarea id="cf-paste" rows="3" placeholder="https://detail.tmall.com/item.htm?id=...">${esc(CF.paste)}</textarea>
     <div class="hint">指定的商品不看榜单，整个活动都采</div></div>
-  <div class="note">每轮大约 ${est} 个商品，约 ${Math.ceil(est * 45 / 60)} 分钟；榜单每天会补进新进榜的商品，实际会多一些。${est > 40 ? '<b>商品偏多，打开的页面越多越容易弹滑块，建议少锁几家店或把前几名调小。</b>' : ''}</div>
+  <div class="note" id="cf-est">${cfEstimate()}</div>
   <div class="err" id="cf-err" hidden></div>
   <div style="display:flex;gap:12px"><button class="btn primary" data-act="cf-save">保存活动</button><a class="btn" href="#/campaigns${id ? '/' + id : ''}">取消</a></div>
   </div></div></section>`;
@@ -1085,7 +1094,7 @@ document.addEventListener('change', e => {
   if (e.target.id==='brand-sel') { O.cur = e.target.value; saveO(); S.dash = {}; save(); if (/^#\/(shops|products)\//.test(location.hash)) location.hash = '#/' + location.hash.split('/')[1]; else route(); }
   if (e.target.id==='ck' && e.target.tagName==='SELECT') location.hash = '#/changes' + (e.target.value ? '?k='+encodeURIComponent(e.target.value) : '');
   if (e.target.dataset.mtype) EDIT.mechs[+e.target.dataset.mtype].type = e.target.value;
-  if (e.target.closest('#cf') && (['cf-start', 'cf-end', 'cf-paste'].includes(e.target.id) || e.target.dataset.shop === 'top')) { readCF(); route(); }
+  if (e.target.closest('#cf')) { readCF(); document.getElementById('cf-date-hint').textContent = cfDateHint(); document.getElementById('cf-est').innerHTML = cfEstimate(); }
   if (e.target.id==='dash-c' || e.target.id==='dash-g') { S.dash = {c: document.getElementById('dash-c').value, g: document.getElementById('dash-g')?.value ?? '*'}; save(); route(); }
   if (e.target.dataset.meta) { const row = e.target.closest('tr'), sel = row.querySelector('[data-meta=main_sku]');
     api(`products/${sel.dataset.wid}/meta`, {group: row.querySelector('[data-meta=group]').value.trim(), main_sku: sel.value})

@@ -105,7 +105,9 @@ def batch_message(b, names):
     if b.get('stopped'):
         stop = next((p for p in failed if p['status'] == b['stopped']), None)
         lines.append(f"中断原因：{REASON.get(b['stopped'], b['stopped'])}" + (f"，停在 {name(stop['watch_id'])}" if stop
-                     else '' if b['stopped'] == 'interrupted' else '，采集用的浏览器里没有登录信息，一个商品都没开'))
+                     else '' if b['stopped'] == 'interrupted'
+                     else '，停在读店铺销量榜，商品还没开始采' if b.get('stopped_at') == 'shops'
+                     else '，采集用的浏览器里没有登录信息，一个商品都没开'))
         if skipped:
             lines.append(f"没采的 {len(skipped)} 个：" + '、'.join(name(w) for w in skipped))
         home = b.get('source') == 'home'

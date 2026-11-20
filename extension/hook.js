@@ -5,7 +5,7 @@
 (() => {
   const onShop = location.hostname !== 'detail.tmall.com';
   const shopList = getHtml => {
-    try { window.__tpmShopList = TPMShop.parseList(getHtml(), document); }
+    try { window.__tpmShopList = {...TPMShop.parseList(getHtml(), document), page: location.href}; }
     catch (e) { window.__tpmShopList = {status: 'unknown_layout'}; }
   };
   const wanted = url => onShop ? TPMShop.isListRequest(String(url), location.href) : String(url).includes('mtop.taobao.detail.getdesc');
@@ -31,7 +31,7 @@
     new MutationObserver(records => {
       for (const r of records) {
         if (r.type === 'attributes') watch(r.target);
-        else r.addedNodes.forEach(watch);
+        else r.addedNodes.forEach(n => { if (n.nodeType === 1) [n, ...n.querySelectorAll('script[src]')].forEach(watch); });
       }
     }).observe(document, {childList: true, subtree: true, attributes: true, attributeFilter: ['src']});
   }
@@ -48,7 +48,7 @@
   };
   const f = window.fetch;
   if (f) window.fetch = function (input) {
-    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const url = String(input?.url ?? input ?? '');  // 字符串、Request、URL对象都能取到地址
     const response = f.apply(this, arguments);
     if (wanted(url)) response.then(r => r.clone().text()).then(t => keep(url, t)).catch(() => {});
     return response;

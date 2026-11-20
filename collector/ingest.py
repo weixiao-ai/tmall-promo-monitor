@@ -163,7 +163,8 @@ class Ingest:
                       default=utc())
         agent = p.get('agent') if isinstance(p.get('agent'), str) and AGENT_RE.fullmatch(p['agent']) else None
         write_json(d / 'batch.json', {'run_id': p['run_id'], 'started_at': started, 'source': 'chrome_extension', 'agent': agent,
-                                      'products': products, 'ended_at': utc(), 'stopped': stopped})
+                                      'products': products, 'ended_at': utc(), 'stopped': stopped,
+                                      'stopped_at': 'shops' if p.get('stopped_at') == 'shops' else None})
         if self.after:
             self.after(p['run_id'])
         return {'run_id': p['run_id'], 'products': len(products), 'stopped': stopped}
