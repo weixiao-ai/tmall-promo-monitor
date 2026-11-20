@@ -185,6 +185,14 @@ def first_screen(page, nicks, dest):
         return {'error_type': type(exc).__name__}
 
 
+COUNTDOWN = re.compile(r'(.+?)\s*\d{1,2}:\d{2}(?::\d{2})?')
+
+
+def strip_countdown(text):
+    m = COUNTDOWN.fullmatch(text)
+    return m.group(1) if m else text
+
+
 def build_observation(res, desc_text, body, coupon_rows, detail_limit):
     """首屏数据加页面文字、优惠行，组装成一条观察。Playwright采集和Chrome扩展上传（collector/ingest.py）共用。"""
     obs = parse(res, desc_text, detail_limit)
@@ -199,11 +207,9 @@ def build_observation(res, desc_text, body, coupon_rows, detail_limit):
                         'match': dom_after == extra.get('text') if dom_after else None}
     # 页面价格下面的「已享受:」「可再享:」两行，按页面上看到的原样记录（当前默认选中的规格）。
     # 这两行的内容不一定都在上面解析的数据组件里（淡斑小白瓶的满200减25、官方立减就不在），以页面为准。
-    # 「17元红包」旁边还会出现一条带倒计时的「17元红包21:38」：倒计时每次都不一样，会被误判成新优惠，只留不带倒计时的那条
+    # 红包后面会带剩余时间，如「17元红包21:38」，有时还另有一条不带的。剩余时间每次都不一样，会被误判成新优惠，一律去掉
     for row_ in coupon_rows:
-        plain = set(row_['items'])
-        row_['items'] = [t for t in row_['items']
-                         if not ((m := re.fullmatch(r'(.+?)\s*\d{1,2}:\d{2}(?::\d{2})?', t)) and m.group(1) in plain)]
+        row_['items'] = list(dict.fromkeys(strip_countdown(t) for t in row_['items']))
     obs['page_coupon_rows'] = coupon_rows
     have = {pr['text']: pr for pr in obs['promos']}
     for row_ in coupon_rows:

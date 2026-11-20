@@ -25,6 +25,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 from collector import ingest, schedule
+from collector.collect_once import strip_countdown
 from collector.notify import REASON
 from collector.recap import recap
 from collector.run import read_watchlist
@@ -237,13 +238,13 @@ def collapse_changes(rows):
     return out
 
 
-COUNTDOWN = re.compile(r'(.+?)\s*\d{1,2}:\d{2}(?::\d{2})?')
-
-
 def real_promos(promos):
-    """去掉「17元红包21:38」这类带倒计时的重复条目（11-14晚之前采的数据里还有），倒计时每次都变，会被当成优惠增减。"""
-    texts = {p['text'] for p in promos}
-    return [p for p in promos if not ((m := COUNTDOWN.fullmatch(p['text'])) and m.group(1) in texts)]
+    """把「17元红包21:38」这类带剩余时间的条目当成「17元红包」（11-20修复前入库的数据里还有），剩余时间每次都变，会被当成优惠增减。"""
+    out = {}
+    for p in promos:
+        text = strip_countdown(p['text'])
+        out.setdefault(text, {**p, 'text': text})
+    return list(out.values())
 
 
 def offers_of(promos):

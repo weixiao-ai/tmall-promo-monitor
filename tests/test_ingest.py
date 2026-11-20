@@ -105,6 +105,15 @@ class IngestTest(unittest.TestCase):
         self.assertIn('17元红包', texts)
         self.assertNotIn('17元红包21:38', texts)
 
+    def test_countdown_only_coupon_stored_without_remaining_time(self):
+        # 11-20 20:30那轮：页面上只有「17元红包28:06」，没有不带倒计时的那条
+        self.ing.item(self.ok_item(coupon_rows=[{'label': '已享受', 'items': ['超级立减73元', '17元红包28:06', '送赠品']}]))
+        rec = json.loads((self.root / 'full' / RUN / 'w001' / 'observation.json').read_text())
+        self.assertEqual(rec['observation']['page_coupon_rows'][0]['items'], ['超级立减73元', '17元红包', '送赠品'])
+        texts = [p['text'] for p in rec['observation']['promos']]
+        self.assertIn('17元红包', texts)
+        self.assertNotIn('17元红包28:06', texts)
+
     def test_ok_without_confirmed_login_is_not_stored_as_observation(self):
         out = self.ing.item(self.ok_item(login_state='unknown'))
         self.assertEqual(out['status'], 'login_unconfirmed')
@@ -183,6 +192,19 @@ class IngestTest(unittest.TestCase):
         self.ing.finish({'run_id': RUN, 'products': [{'watch_id': 'w002', 'status': 'complete'}]})
         b = json.loads((self.root / 'full' / RUN / 'batch.json').read_text())
         self.assertEqual(b['products'][0]['status'], 'login_required')
+
+
+class HistoryCountdownTest(unittest.TestCase):
+    """修复前已入库的数据里还存着带剩余时间的红包，复盘比较时要当成同一个优惠。"""
+    def test_countdown_texts_count_as_same_offer(self):
+        from collector.web import changes_between, offers_of
+
+        def o(text):
+            return {'skus': [], 'images': [], 'page_coupon_rows': [],
+                    'promos': [{'text': '超级立减73元', 'state': 'applied'}, {'text': text, 'state': 'applied'}]}
+        self.assertEqual([x['label'] for x in offers_of(o('17元红包28:06')['promos'])], ['超级立减73元', '17元红包'])
+        changes = changes_between({'observation': o('17元红包28:06')}, {'observation': o('17元红包26:51')}, {})
+        self.assertFalse([c for c in changes if '优惠' in c['kind']])
 
 
 if __name__ == '__main__':
