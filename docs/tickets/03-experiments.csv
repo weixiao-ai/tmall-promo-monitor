@@ -7,3 +7,25 @@
 2026-11-20T07:34:46.532958+00:00,Mac正常Chrome,https://olay.tmall.com/search.htm?orderType=hotsell_desc,1,E03成功,否,同一次DOM读取确认销量选中、hotsell_desc及10个编号。
 2026-11-20T07:34:46.533025+00:00,Mac正常Chrome,https://detail.tmall.com/item.htm?id=526498885740,0,E04计划,未访问,预算1页，只跟随榜首原始链接；不翻页；如遇登录或验证立即停。
 2026-11-20T07:35:30.404324+00:00,Mac正常Chrome,https://detail.tmall.com/item.htm?id=526498885740,1,E04详情核对成功,否,沿榜首完整链接打开；到达商品编号一致；店铺优惠后239元起、优惠前282元起。和上一页间隔超过8秒。 复核：此小时此前扩展已完成11件，其他试采的逐页数未核清，全账号小时总数无法确认；本轮结束。
+2026-11-20T07:55:59.049361+00:00,Mac正常Chrome,已有OLAY销量页与榜首详情页,0,E05计划,未访问,计划新增0页。先检查已打开的页面是否有验证，再查看已有网络记录和首屏数据的允许字段。不开页、不刷新、不发请求。
+2026-11-20T07:59:07.463581+00:00,Mac正常Chrome,已有店铺/详情标签,0,E05结束,未访问,已打开的标签中未找到上一轮的OLAY列表或榜首详情。07:57:53Z向前一小时的Chrome历史有26条相关记录（含跳转，不等同于独立开页）；本次未导航。
+2026-11-20T08:01:01.151677+00:00,Mac正常Chrome,https://shop68491548.taobao.com/search.htm?orderType=hotsell_desc,0,E06计划,未访问,正常打开销量页1次，用已打开的Chrome Network面板看自然请求；用户最新要求不按历史条目数额外限流。遇到首次验证或登录即停止。
+2026-11-20T08:06:59.779987+00:00,Mac正常Chrome,https://olay.tmall.com/search.htm?orderType=hotsell_desc,1,E06观察成功,否,Network中见同源/i/asynSearch.htm；Response是JSONP字符串，开头为HTML注释，含shop_id、店铺及卖家编号。请求含search=y、orderType=hotsell_desc；页面店内搜索表单字段keyword、pageNo。尚未做扩展截图验收。
+2026-11-20T08:06:59.780282+00:00,Mac正常Chrome,https://xiaomi.tmall.com/,0,E07计划,未访问,预算1页打开用户指定小米店铺，查看店内搜索入口；登录或滑块立即停。
+2026-11-20T08:07:31.278573+00:00,Mac正常Chrome,https://xiaomi.tmall.com/,1,E07成功,否,小米店内GET表单使用/search.htm、keyword、orderType，页面字符集GBK。
+2026-11-20T08:07:31.278573+00:00,Mac正常Chrome,https://xiaomi.tmall.com/search.htm,0,E08计划,未访问,1次店内搜索导航，用页面搜本店提交净水器，核实实际编码。
+2026-11-20T08:07:56.406350+00:00,Mac正常Chrome,https://xiaomi.tmall.com/,1,E08成功,否,搜索净水器，实际编码为GBK %BE%BB%CB%AE%C6%F7；结果页销量入口/view_shop.htm含keyword、search=y、orderType=hotsell_desc。
+2026-11-20T08:07:56.406350+00:00,Mac正常Chrome,https://xiaomi.tmall.com/view_shop.htm,0,E09计划,未访问,1次导航，点击本店净水器搜索结果的销量入口。
+2026-11-20T08:08:54.399268+00:00,Mac正常Chrome,https://xiaomi.tmall.com/view_shop.htm,1,E09观察成功,否,净水器销量页已加载同源/i/asynSearch.htm；实际keyword为GBK搜索词，orderType=hotsell_desc。两店分别保存了销量榜区域截图；扩展返回编号尚待核对。
+2026-11-20T08:08:54.399268+00:00,Mac正常Chrome,https://detail.tmall.com/item.htm?id=526498885740,0,E10计划,未访问,1页。沿OLAY榜首的原始链接进入详情，核对同商品的网络优惠分组与原读法。
+2026-11-20T08:10:02.200225+00:00,Mac正常Chrome,https://detail.tmall.com/item.htm?id=526498885740,1,E10已比对一行,否,旧读法仅一行已享受，超级立减43元、送赠品。首屏res.componentsVO.extensionInfoVO.infos中优惠组的items[].text[]逐项相同；该组没有明确的已享受或可再享状态字段；res.seller.shopId=68491548。
+2026-11-20T08:12:45.326671+00:00,Mac正常Chrome,https://detail.tmall.com/item.htm?id=13106528311,0,E11计划,未访问,1页。第1名本次只有已享受；取历史观察出现过可再享的榜单第9名，查看同次首屏网络数据与页面原优惠行。
+2026-11-20T08:13:09.400386+00:00,Mac正常Chrome,https://detail.tmall.com/item.htm?id=13106528311,1,E11核对成功,否,同次检视旧读法优惠行为空，首屏优惠分组也为空；卖家数据内店铺编号68491548。本例没有可再享，不能由两个空结果推断分类正确。
+2026-11-20T08:14:23.755803+00:00,Mac正常Chrome扩展面板,https://shop68491548.taobao.com/,0,E12计划,未访问,已实见重载后的搜索词输入框。OLAY全店，面板试读1次，出现登录或验证即停止。
+2026-11-20T08:15:49.367956+00:00,Mac正常Chrome扩展面板,https://olay.tmall.com/search.htm?orderType=hotsell_desc,1,E12面板通过,否,数字入口实际跳转品牌域名。扩展从列表响应读到shop_id=68491548，与详情seller.shopId一致。面板10个编号按序和销量页逐项相同。
+2026-11-20T08:15:49.367956+00:00,Mac正常Chrome扩展面板,https://xiaomi.tmall.com/,0,E13计划,未访问,1页。面板输入小米店铺和净水器，按响应编号与页面逐个对照。
+2026-11-20T08:16:48.772422+00:00,Mac正常Chrome扩展面板,https://xiaomi.tmall.com/view_shop.htm?keyword=%BE%BB%CB%AE%C6%F7&orderType=hotsell_desc,1,E13面板通过,否,响应店铺编号104736810，10个编号和净水器销量排序页面逐项一致，已保存榜单截图。
+2026-11-20T08:16:48.772422+00:00,Mac正常Chrome,https://detail.tmall.com/item.htm?id=591699668177,0,E14计划,未访问,1页。打开小米净水器榜第2名，核对实际优惠行与优惠组字段。
+2026-11-20T08:20:57.758425+00:00,Mac正常Chrome,https://detail.tmall.com/item.htm?id=591699668177,1,E14已比对一行,否,首屏seller.shopId=104736810。旧读法已享受两条为立减1182.53元、领国家补贴省123.35，和优惠组两条text一致。领字也可属于已享受。
+2026-11-20T08:23:45.130217+00:00,Mac正常Chrome,https://xiaomi.tmall.com/view_shop.htm,0,E15计划,未访问,1页。用唯一的无匹配测试词检验零结果边界，并在DevTools核实响应片段。
+2026-11-20T08:26:56.357288+00:00,Mac正常Chrome,https://xiaomi.tmall.com/view_shop.htm,1,E15空结果实页,否,店内用唯一无匹配词按销量打开，页面显示没找到符合条件的商品。正常短榜、空结果及未知结构另有离线浏览器测试。

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "天猫竞品采集",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "在正常使用的Chrome里，按北京时间0:30、12:00、20:30打开监测清单里的天猫商品页，读取页面数据和首屏截图，上传到竞品监测服务器。",
   "permissions": [
     "alarms",
@@ -23,6 +23,20 @@
         "https://detail.tmall.com/*"
       ],
       "js": [
+        "hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.tmall.com/search.htm*",
+        "https://*.tmall.com/view_shop.htm*",
+        "https://*.taobao.com/search.htm*",
+        "https://*.taobao.com/view_shop.htm*"
+      ],
+      "js": [
+        "shop-top-items.js",
         "hook.js"
       ],
       "run_at": "document_start",

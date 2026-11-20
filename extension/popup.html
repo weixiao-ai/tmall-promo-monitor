@@ -9,10 +9,22 @@ main{padding:14px 16px}h1{font-size:15px;margin:0 0 8px}
 button{flex:1;min-height:36px;border:1px solid #d5d3cc;background:#fafaf8;border-radius:8px;cursor:pointer;font:inherit}
 button:hover{filter:brightness(.97)}button:disabled{opacity:.5;cursor:not-allowed}
 #logs{max-height:220px;overflow:auto;font-size:12px;white-space:pre-wrap;color:#55585f}
+#shop-url{box-sizing:border-box;width:100%;padding:7px;margin:6px 0;font:inherit;border:1px solid #aaa;border-radius:5px}
+#shop-result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;font-size:12px}
+#shop-read{width:100%;margin:6px 0}#shop-note{font-size:12px;color:#6b7075}
 </style></head>
 <body><main>
 <h1>天猫竞品采集</h1>
 <div class="box"><div><span class="k">下一轮：</span><span id="next">—</span></div><div><span class="k">上一轮：</span><span id="last">还没有</span></div><div id="state"></div></div>
 <div class="row"><button id="try1">试采1个商品</button><button id="all">现在采一轮</button></div>
+<section class="box" aria-label="店铺榜单探索">
+<label for="shop-url">店铺首页或销量排序页链接</label>
+<input id="shop-url" type="url" placeholder="https://shop68491548.taobao.com/" autocomplete="off" spellcheck="false">
+<label for="shop-keyword">店内搜索词（留空读全店）</label>
+<input id="shop-keyword" type="search" placeholder="例如：净水器" autocomplete="off">
+<div id="shop-note">计划只开1页，最多等待30秒。首次遇到登录或验证即停，只在本机显示结果。</div>
+<button id="shop-read">试读店铺榜单</button>
+<div id="shop-result" role="status" aria-live="polite">尚未试读</div>
+</section>
 <div class="k">最近记录</div><div id="logs">—</div>
 </main><script src="popup.js"></script></body></html>
