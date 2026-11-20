@@ -28,9 +28,12 @@
   const rawKeyword = url => (new URL(url).search.match(/[?&]keyword=([^&]*)/)?.[1] || '').toUpperCase();
 
   // 列表是页面用JSONP脚本请求 /i/asynSearch.htm 拿到的HTML片段
+  // 页面每个请求都会过这里，地址写法怪也不能抛错，否则会弄坏页面自己的请求
   const isListRequest = (url, pageUrl) => {
-    const u = new URL(url, pageUrl);
-    return u.pathname === '/i/asynSearch.htm' && u.searchParams.get('orderType') === 'hotsell_desc';
+    try {
+      const u = new URL(url, pageUrl);
+      return u.pathname === '/i/asynSearch.htm' && u.searchParams.get('orderType') === 'hotsell_desc';
+    } catch (e) { return false; }
   };
 
   // 片段开头的注释里有店铺编号和卖家编号；商品按片段里的顺序就是销量名次

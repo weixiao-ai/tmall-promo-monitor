@@ -1,3 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>店铺列表解析测试</title>
 <pre id="result">运行中</pre>
+<script>
+// 假装页面用fetch取列表，要在hook.js之前装上，hook包的是这个fetch
+window.fetch = async () => new Response('jsonp9(' + JSON.stringify(window.testListing) + ')');
+</script>
 <script src="../extension/shop-top-items.js"></script><script src="../extension/hook.js"></script><script src="shop-reader-browser.js"></script></html>
