@@ -33,6 +33,11 @@ class NotifyBatchTest(unittest.TestCase):
         self.assertNotIn('扫码', lines)
         self.assertNotIn('没有登录信息', lines)
 
+    def test_message_names_the_collecting_computer(self):
+        lines = '\n'.join(notify.batch_message({'source': 'chrome_extension', 'agent': 'server', 'started_at': '2026-11-16T12:45:00+00:00',
+            'stopped': 'verification_required', 'products': [{'watch_id': 'w001', 'status': 'verification_required'}]}, {}))
+        self.assertIn('采集电脑：server', lines)
+
 
 if __name__ == '__main__':
     unittest.main()

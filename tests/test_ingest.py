@@ -111,6 +111,19 @@ class IngestTest(unittest.TestCase):
         self.assertEqual(rec['status'], 'verification_required')
         self.assertFalse((self.root / 'full' / RUN / 'w002' / 'first-screen.jpg').exists())
 
+    def test_verification_item_keeps_screen_and_note_as_evidence(self):
+        # 判成需要验证时留下当时的窗口截图和判定依据，事后能核对是真滑块还是误判
+        note = '页面文字「请拖动下方滑块」在div.baxia 0,0 400x300'
+        self.ing.item({'run_id': RUN, 'watch_id': 'w002', 'status': 'verification_required', 'login_state': 'unknown',
+                       'screenshot': base64.b64encode(JPEG).decode(), 'verify_note': note + 'x' * 2000})
+        d = self.root / 'full' / RUN / 'w002'
+        rec = json.loads((d / 'observation.json').read_text())
+        self.assertEqual((d / 'verify-screen.jpg').read_bytes(), JPEG)
+        self.assertEqual(rec['verify_screenshot'], 'verify-screen.jpg')
+        self.assertTrue(rec['verify_note'].startswith(note))
+        self.assertLessEqual(len(rec['verify_note']), 800)
+        self.assertFalse((d / 'first-screen.jpg').exists())
+
     def test_rejects_page_data_of_another_product(self):
         with self.assertRaises(ValueError):
             self.ing.item(self.ok_item(watch_id='w002'))  # 首屏数据是商品100，要采的是200
@@ -150,6 +163,13 @@ class IngestTest(unittest.TestCase):
         b = json.loads((self.root / 'full' / RUN / 'batch.json').read_text())
         self.assertEqual(b['stopped'], 'interrupted')
         self.assertEqual([p['status'] for p in b['products']], ['complete', 'skipped_batch_stopped', 'skipped_batch_stopped'])
+
+    def test_finish_records_which_computer_collected(self):
+        self.ing.finish({'run_id': RUN, 'agent': 'server', 'products': []})
+        self.assertEqual(json.loads((self.root / 'full' / RUN / 'batch.json').read_text())['agent'], 'server')
+        run2 = '20261114T130000Z'
+        self.ing.finish({'run_id': run2, 'agent': '../x', 'products': []})
+        self.assertIsNone(json.loads((self.root / 'full' / run2 / 'batch.json').read_text())['agent'])
 
     def test_finish_does_not_trust_client_status_for_uploaded_items(self):
         self.ing.item({'run_id': RUN, 'watch_id': 'w002', 'status': 'login_required', 'login_state': 'unknown'})

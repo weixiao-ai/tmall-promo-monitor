@@ -100,6 +100,8 @@ def batch_message(b, names):
     skipped = [p['watch_id'] for p in ps if p['status'] == 'skipped_batch_stopped']
     failed = [p for p in ps if p['status'] not in ('complete', 'partial', 'skipped_batch_stopped')]
     lines = [f"开始时间：{bj(b['started_at'])}（北京时间）", f"采到 {len(ok)} 个，共 {len(ps)} 个"]
+    if b.get('agent'):
+        lines.insert(1, f"采集电脑：{b['agent']}")
     if b.get('stopped'):
         stop = next((p for p in failed if p['status'] == b['stopped']), None)
         lines.append(f"中断原因：{REASON.get(b['stopped'], b['stopped'])}" + (f"，停在 {name(stop['watch_id'])}" if stop

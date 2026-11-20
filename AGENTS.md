@@ -30,3 +30,5 @@
 - 采集方式（2026-11-14晚用户定，取代家里电脑程序和Playwright）：Chrome扩展`extension/`，装在正常打开的Chrome里，用本人扫码的登录，按北京时间三个时段自己打开商品页、读数据、截首屏、签名上传到服务器`/monitor/api/ingest/`（`collector/ingest.py`）。安装和说明见`docs/extension-setup.md`。扩展本机配置`extension/config.local.js`含签名密钥，不进git、不发聊天。不加隐藏自动化标记、指纹伪装、代理，遇到登录页超过25秒或验证就停这一轮。用户以后希望部署到Windows电脑，并做本店铺、竞品店铺、商品的分层管理。
 
 - 采集电脑睡眠（2026-11-15踩坑）：扩展只能在电脑醒着时采。Mac用电池睡眠时会短暂醒来，扩展在这时开始采、没采完又睡着，曾被误报成「无法确认登录」。判断采集失败先查电脑睡眠记录（Mac用`pmset -g log`，注意本机时区是+0900），再怀疑登录。0.1.4起中途睡眠按`interrupted`上报。
+- 服务器采集浏览器（2026-11-16试，2026-11-20用户定放弃）：服务器上正常桌面版Chrome加同一套扩展、本人扫码登录，商品页始终过不去验证；同一时间Mac上的滑块本人拖过后就能采。四个服务`tmall-chrome`、`tmall-vnc`、`tmall-desktop`、`tmall-xvfb`已停用并取消开机自启，Chrome程序、`/home/tmallbrowser`和2G交换空间留着没删，步骤记录在`docs/server-browser-setup.md`。不要再在服务器上开淘宝。以后常驻采集机是用户家里一台Windows电脑上的Chrome加同一套扩展（`agent: 'windows'`），配置见`docs/extension-setup.md`；Mac那台`agent: 'mac'`，批次`batch.json`里的`agent`记录是哪台采的。
+- 验证判断（2026-11-20）：天猫商品页里埋着看不见的「请拖动下方滑块」，扩展只认看得见的文字和验证框（0.1.8起）。判成需要验证时窗口留着，并上传当时截图`verify-screen.jpg`和判定依据`verify_note`（0.1.10起，`collector/ingest.py`接收），由本人在窗口里拖滑块后补采。同一账号短时间内连续试采会真的触发滑块，试采不要连着点。

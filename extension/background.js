@@ -2,7 +2,7 @@
 // 不控制浏览器、不改页面，登录就是这个Chrome里本人扫码的登录。遇到登录页或验证就停下这一轮，不自己处理。
 importScripts('config.local.js');
 const CFG = self.TPM_CONFIG || {};
-const SLOTS = [[0, 30], [12, 0], [20, 30]];  // 北京时间
+const SLOTS = CFG.slots || [[0, 30], [12, 0], [20, 30]];  // 北京时间；config.local.js可以改，服务器那台错开15分钟
 const LATE_LIMIT = 15 * 60e3;                 // 浏览器晚开超过15分钟，这个时段就不补了
 const NICK_COOKIES = ['tracknick', 'dnk', 'lgc', '_nk_', 'lid'];
 
@@ -75,7 +75,7 @@ async function recover() {
   chrome.power.releaseKeepAwake();
   if (running.runId) {
     try {
-      await call('POST', '/api/ingest/finish', {run_id: running.runId, stopped: 'interrupted',
+      await call('POST', '/api/ingest/finish', {run_id: running.runId, stopped: 'interrupted', agent: CFG.agent,
         products: (running.ids || []).map(w => ({watch_id: w}))});
       await log(`${running.runId} 那一轮中途停了（电脑睡眠或Chrome关闭），已补报中断`);
     } catch (e) { await log(`补报中断失败：${e.message}`); }
@@ -99,8 +99,36 @@ chrome.alarms.onAlarm.addListener(async a => {
 /* ---------- 在商品页里运行的读取函数（整段传进页面执行，不能引用外面的变量） ---------- */
 function readPage() {
   const text = document.body ? document.body.innerText || '' : '';
-  const verify = /请拖动.*滑块|拖动滑块|滑动验证|请完成.*验证|访问验证|验证失败|请输入验证码|安全验证/.test(text)
-    || !!document.querySelector('#nocaptcha, .nc-container, iframe[src*="captcha"], iframe[src*="punish"]');
+  // 只认看得见的验证。淘宝商品页里预先埋着隐藏的滑块和它的文字（11-20下午起，Mac和服务器上
+  // 页面正常打开也被判成需要验证），innerText会把透明、移出屏幕的文字也算进去，所以要逐个看元素
+  const VERIFY_RE = /请拖动.*滑块|拖动滑块|滑动验证|请完成.*验证|访问验证|验证失败|请输入验证码|安全验证/;
+  const seen = el => {
+    if (el.checkVisibility && !el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 20 && r.height > 10 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+  };
+  const describe = el => {
+    const r = el.getBoundingClientRect();
+    return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`;
+  };
+  let verifyWhy = '', hiddenWhy = '';
+  if (VERIFY_RE.test(text)) {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n && !verifyWhy; n = walker.nextNode()) {
+      if (!/滑块|验证/.test(n.data)) continue;
+      // 文字可能拆在相邻几个标签里，往上找三层凑齐整句
+      let el = n.parentElement, m = null;
+      for (let i = 0; i < 3 && el && !(m = (el.textContent || '').match(VERIFY_RE)); i++) el = el.parentElement;
+      if (!m) continue;
+      if (seen(n.parentElement)) verifyWhy = `页面文字「${m[0]}」在${describe(n.parentElement)}`;
+      else hiddenWhy = hiddenWhy || `「${m[0]}」在看不见的${describe(n.parentElement)}`;
+    }
+  }
+  const box = [...document.querySelectorAll('#nocaptcha, .nc-container, iframe[src*="captcha"], iframe[src*="punish"]')].find(seen);
+  if (!verifyWhy && box) verifyWhy = `看得见的验证框${box.id ? '#' + box.id : box.tagName.toLowerCase()}${box.src ? ' ' + box.src.split('?')[0] : ''}`;
+  const verify = !!verifyWhy;
+  // 判定依据连同页面地址、窗口大小一起留底，真滑块页地址和标题通常跟商品页不一样
+  const verifyNote = verify ? `${verifyWhy}；页面${location.host}${location.pathname}；标题${document.title.slice(0, 40)}；窗口${innerWidth}x${innerHeight}；另有隐藏的验证文字：${hiddenWhy || '无'}` : '';
   const res = window.__ICE_APP_CONTEXT__?.loaderData?.home?.data?.res || null;
   // 收货地址、账号专属提示不带出页面
   const clean = res ? JSON.parse(JSON.stringify(res, (k, v) => (k === 'deliveryVO' || k === 'headAtmosphereBeltVO') ? undefined : v)) : null;
@@ -114,7 +142,7 @@ function readPage() {
     }
     if (label) rows.push({label, items});
   }
-  return {res: clean, head: text.slice(0, 6000), verify, loginText: /亲，请登录|登录后查看/.test(text.slice(0, 1600)), coupons: rows};
+  return {res: clean, head: text.slice(0, 6000), verify, verifyWhy, verifyNote, hiddenWhy, loginText: /亲，请登录|登录后查看/.test(text.slice(0, 1600)), coupons: rows};
 }
 function readDesc() {
   if (window.__tpmDesc) return {source: 'getdesc', text: window.__tpmDesc};
@@ -145,8 +173,19 @@ const isLoginHost = url => { try { const h = new URL(url).hostname; return /^(lo
 async function collectOne(win, tabId, row, runId) {
   const t0 = Date.now();
   const base = {run_id: runId, watch_id: row.watch_id, started_at: new Date().toISOString()};
+  // 判成需要验证：把窗口提到前面截一张当时的样子，连同判定依据一起上传，事后核对是真滑块还是误判
+  const gate = async p => {
+    await log(`${row.watch_id} 判定需要验证：${p.verifyWhy}`);
+    let shot = null;
+    try {
+      await chrome.windows.update(win, {focused: true, state: 'normal'});
+      await sleep(1500);
+      shot = (await chrome.tabs.captureVisibleTab(win, {format: 'jpeg', quality: 60})).split(',')[1];
+    } catch (e) { if (e instanceof Slept) throw e; await log(`${row.watch_id} 验证截图失败：${e.message}`); }
+    return {...base, status: 'verification_required', login_state: 'unknown', screenshot: shot, verify_note: p.verifyNote};
+  };
   await chrome.tabs.update(tabId, {url: row.source_url});
-  let page = null, loginSince = null;
+  let page = null, loginSince = null, hiddenLogged = false;
   // 会话过期时淘宝会先跳登录页再自动登回来，这是浏览器自己的正常流程；停在登录页超过25秒才算要重新登录
   while (Date.now() - t0 < 50e3) {
     await sleep(600);
@@ -159,7 +198,8 @@ async function collectOne(win, tabId, row, runId) {
     if (!/^https:\/\/detail\.tmall\.com\//.test(tab.url || '')) continue;
     page = await exec(tabId, readPage).catch(() => null);
     if (!page) continue;
-    if (page.verify) return {...base, status: 'verification_required', login_state: 'unknown'};
+    if (page.verify) return await gate(page);
+    if (page.hiddenWhy && !hiddenLogged) { hiddenLogged = true; await log(`${row.watch_id} 忽略隐藏的验证文字：${page.hiddenWhy}`); }
     // 切换地址后旧页面还会留一会儿：页面里的商品编号和要采的一致才算新页面到了
     if (page.res && String(page.res.item?.itemId) === String(row.product_id)) break;
     page = null;
@@ -173,7 +213,7 @@ async function collectOne(win, tabId, row, runId) {
     if (page.loginText) { login = 'not_logged_in'; break; }
     await sleep(500);
     page = (await exec(tabId, readPage).catch(() => null)) || page;
-    if (page.verify) return {...base, status: 'verification_required', login_state: 'unknown'};
+    if (page.verify) return await gate(page);
   }
   if (login === 'not_logged_in') return {...base, status: 'login_required', login_state: login};
   if (login !== 'page_shows_logged_in') return {...base, status: 'login_unconfirmed', login_state: login};
@@ -184,14 +224,22 @@ async function collectOne(win, tabId, row, runId) {
   await exec(tabId, () => window.scrollTo(0, 0));
   await sleep(800);
   const check = await exec(tabId, readPage).catch(() => null);
-  if (check && check.verify) return {...base, status: 'verification_required', login_state: 'unknown'};
+  if (check && check.verify) return await gate(check);
   // 优惠行和价格区是陆续加载的，等滚动、详情加载完再读一遍，比刚出商品数据时读得全
   const late = check && check.res && String(check.res.item?.itemId) === String(row.product_id) ? check : page;
+  // 采集窗口被别的窗口完全盖住时，Chrome不再画这个窗口，截图报image readback failed（11-16 20:30那轮）。
+  // 失败一次就把采集窗口提到最前面再截，只在被盖住时打扰一下
   let shot = null;
-  try {
-    const dataUrl = await chrome.tabs.captureVisibleTab(win, {format: 'jpeg', quality: 72});
-    shot = dataUrl.split(',')[1];
-  } catch (e) { await log(`${row.watch_id} 首屏截图失败：${e.message}`); }
+  for (let attempt = 0; attempt < 2 && !shot; attempt++) {
+    try {
+      if (attempt) { await chrome.windows.update(win, {focused: true, state: 'normal'}); await sleep(1000); }
+      const dataUrl = await chrome.tabs.captureVisibleTab(win, {format: 'jpeg', quality: 72});
+      shot = dataUrl.split(',')[1];
+    } catch (e) {
+      if (e instanceof Slept) throw e;
+      await log(`${row.watch_id} 首屏截图失败${attempt ? '（提到前面后重试）' : ''}：${e.message}`);
+    }
+  }
   return {...base, status: 'ok', login_state: login, res: late.res, body_head: late.head, coupon_rows: late.coupons,
           desc_text: desc ? desc.text : '', desc_source: desc ? desc.source : 'not_seen', screenshot: shot,
           observed_at: new Date().toISOString(), page_seconds: Math.round((Date.now() - t0) / 100) / 10};
@@ -246,7 +294,7 @@ async function runRound({reason, limit = 0}) {
       await log(`${row.watch_id} ${saved.status}${saved.images_failed ? `（${saved.images_failed}张图没下载成功）` : ''}`);
       if (!stopped && ['login_required', 'verification_required', 'login_unconfirmed'].includes(rec.status)) stopped = rec.status;
     }
-    const out = await call('POST', '/api/ingest/finish', {run_id: runId, products, stopped});
+    const out = await call('POST', '/api/ingest/finish', {run_id: runId, products, stopped, agent: CFG.agent});
     finished = true;
     const ok = products.filter(p => p.status === 'complete' || p.status === 'partial').length;
     await chrome.storage.local.set({last: {runId, at: Date.now(), ok, total: products.length, stopped}});
@@ -254,7 +302,11 @@ async function runRound({reason, limit = 0}) {
   } catch (e) {
     await log(`这一轮失败：${e.message}`);
   } finally {
-    if (win) await chrome.windows.remove(win).catch(() => {});
+    // 判成需要验证时窗口留着、提到前面，让本人亲眼看有没有滑块，有就自己拖；扩展不碰它
+    if (win && stopped === 'verification_required') {
+      await chrome.windows.update(win, {focused: true, state: 'normal'}).catch(() => {});
+      await log('采集窗口留着没关：请看窗口里有没有滑块，有就自己拖过去，再点「现在采一轮」补采');
+    } else if (win) await chrome.windows.remove(win).catch(() => {});
     chrome.power.releaseKeepAwake();
     // 结束标记没发出去时留着记录，下次由recover()补报中断
     const {running: r} = await chrome.storage.local.get('running');

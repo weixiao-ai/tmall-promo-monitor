@@ -22,6 +22,7 @@ from collector.run import utc, write_json
 
 RUN_RE = re.compile(r'\d{8}T\d{6}Z')
 WID_RE = re.compile(r'w\d{1,4}')
+AGENT_RE = re.compile(r'[a-z0-9-]{1,20}')  # 哪台电脑采的，如mac、server
 STATUSES = {'ok', 'login_required', 'verification_required', 'login_unconfirmed', 'data_not_found', 'error',
             'interrupted'}  # interrupted：采集用的电脑中途睡眠，这一轮没跑完
 MAX_SHOT = 3 * 1024 * 1024
@@ -80,7 +81,7 @@ class Ingest:
         if status not in STATUSES:
             raise ValueError('bad_status')
         shot = None
-        if status == 'ok' and p.get('screenshot'):
+        if status in ('ok', 'verification_required') and p.get('screenshot'):
             try:
                 shot = base64.b64decode(p['screenshot'], validate=True)
             except (binascii.Error, ValueError):
@@ -122,6 +123,13 @@ class Ingest:
         if shot and 'observation' in rec:
             (dest / 'first-screen.jpg').write_bytes(shot)
             rec['screenshot'] = {'path': 'first-screen.jpg', 'masked_elements': 0}
+        if status == 'verification_required':
+            # 判成需要验证时的窗口截图和判定依据，用来核对是真滑块还是误判
+            if shot:
+                (dest / 'verify-screen.jpg').write_bytes(shot)
+                rec['verify_screenshot'] = 'verify-screen.jpg'
+            if isinstance(p.get('verify_note'), str):
+                rec['verify_note'] = p['verify_note'][:800]
         rec['ended_at'] = utc()
         write_json(dest / 'observation.json', rec)
         return {'watch_id': rec['watch_id'], 'status': rec['status'], 'images_failed': rec.get('images_failed')}
@@ -148,7 +156,8 @@ class Ingest:
         started = min((x.get('started_at') for x in [json.loads((d / w['watch_id'] / 'observation.json').read_text())
                        for w in products if (d / w['watch_id'] / 'observation.json').exists()] if x.get('started_at')),
                       default=utc())
-        write_json(d / 'batch.json', {'run_id': p['run_id'], 'started_at': started, 'source': 'chrome_extension',
+        agent = p.get('agent') if isinstance(p.get('agent'), str) and AGENT_RE.fullmatch(p['agent']) else None
+        write_json(d / 'batch.json', {'run_id': p['run_id'], 'started_at': started, 'source': 'chrome_extension', 'agent': agent,
                                       'products': products, 'ended_at': utc(), 'stopped': stopped})
         if self.after:
             self.after(p['run_id'])
