@@ -169,6 +169,10 @@ td.r,th.r{text-align:right}
 .mech-h{display:flex;gap:10px;align-items:center;margin-bottom:8px}
 .mech dl{display:grid;grid-template-columns:72px 1fr;gap:4px 10px;margin:0;font-size:13px}
 .mech dt{color:var(--muted)} .mech dd{margin:0}
+.props{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;margin:0;padding:4px 18px 12px}
+.props div{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--line-2);font-size:13px}
+.props dt{color:var(--muted)} .props dd{margin:0;word-break:break-all}
+@media (max-width:720px){.props{grid-template-columns:1fr}}
 .warn-box{font-size:12px;color:var(--warn);background:var(--warn-soft);border-radius:var(--r-md);padding:8px 10px;margin-top:8px}
 .actions{display:flex;gap:10px;align-items:center;padding-top:12px;border-top:1px solid var(--line-2);flex-wrap:wrap}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -506,7 +510,7 @@ const head = (t, p, right='') => `<div class="page-head fade"><div><h1>${t}</h1>
 function changeTable(rows, compact){
   if (!rows.length) return '<div class="empty">没有符合条件的变化</div>';
   return `<div class="tbl-wrap"><table><thead><tr><th>规格</th><th>变化项</th><th class="r">之前</th><th class="r">之后</th><th class="r">差额（元）</th>${compact?'':'<th>时间</th>'}</tr></thead><tbody>${
-    rows.map(c => `<tr class="click" data-go="#/products/${c.product}"><td>${esc(c.sku)}</td><td>${c.kind}</td>
+    rows.map(c => `<tr class="click" data-go="#/products/${c.product}"><td>${esc(c.sku)}</td><td>${esc(c.kind)}</td>
       <td class="r ${c.diff!=null?'num':''}">${esc(c.before)}</td><td class="r ${c.diff!=null?'num':''}">${esc(c.after)}</td>
       <td class="r">${c.diff==null?'<span class="muted">—</span>':`<span class="delta ${c.diff<0?'down':'up'}">${c.diff>0?'+':''}${yuan(c.diff)}</span>`}</td>
       ${compact?'':`<td class="num t2">${fmtT(c.from)} → ${fmtT(c.to)}</td>`}</tr>`).join('')}</tbody></table></div>`;
@@ -547,7 +551,7 @@ pages.product = id => {
     <div><h1>${link(esc(p.title) + ' <span class="ext">↗</span>')}</h1><div class="meta"><span>${esc(p.shop)}</span><span class="num">商品ID ${p.id}</span><span>${p.sku_total || p.skus.length} 个规格${p.sku_total && p.sku_total !== p.skus.length ? `（合并成${p.skus.length}行）` : ''}</span><span>最近采集 ${fmtT(p.last)}</span>
     ${ORG ? `<span>在盯的品牌：${esc(O.watches.filter(w => w.product === p.id && w.status !== 'removed').map(w => brandName(w.brand)).join('、'))}</span>` : ''}
     <span class="pill ${p.status==='paused'?'idle':'ok'}">${p.status==='paused'?'已暂停':'监测中'}</span></div></div></div><div class="sp"></div>${back}<button class="btn" data-act="xlsx">导出带图Excel</button></div>
-  <div class="tabs" role="tablist">${[['price','价格'],['promo','优惠'],['images','图片'],['shot','首屏截图'],['raw','采集明细']].map(([k,t]) =>
+  <div class="tabs" role="tablist">${[['price','价格'],['props','参数信息'],['promo','优惠'],['images','图片'],['shot','首屏截图'],['raw','采集明细']].map(([k,t]) =>
     `<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" data-tab="${k}" data-id="${id}">${t}</button>`).join('')}</div>
   <div class="fade">${PTAB[tab](p)}</div>`;
 };
@@ -560,6 +564,17 @@ const PTAB = {
         <td class="r num">${yuan(o.before)}</td><td class="r num" style="font-weight:600">${yuan(o.displayed)}</td>
         <td>${!o.stock ? '<span class="muted">—</span>' : /无货|售罄|缺货/.test(o.stock) ? `<span class="pill bad">${esc(o.stock)}</span>` : `<span class="t2 sm">${esc(o.stock)}</span>`}</td></tr>`; }).join('')}</tbody></table></div>
       <div class="card-b"><div class="note">价格以88VIP监测账号看到的为准。优惠前价是页面写的优惠前，不等于原价；补贴后价也不等于最终成交价。</div></div></section></div>`,
+  props: p => {
+    if (!p.props) return '<section class="card"><div class="empty">还没有这个商品的参数信息。11月20日以后采到的才有，下一轮采集会补上。</div></section>';
+    const ch = D.changes.filter(c => c.product === p.id && c.kind.startsWith('参数变了'));
+    return `<section class="card"><div class="card-h"><h2>参数信息</h2><div class="sp"></div><span class="muted sm">${fmtT(p.props.time)} 采集 · 商家自己填写的</span></div>
+      <dl class="props">${p.props.items.map(x => `<div><dt>${esc(x.title)}</dt><dd>${esc(x.value)}</dd></div>`).join('')}</dl></section>
+    <section class="card" style="margin-top:16px"><div class="card-h"><h2>参数变化</h2><div class="sp"></div><span class="muted sm">按参数名逐项比较前后两次采集，只换顺序不算</span></div>
+      ${ch.length ? `<div class="tbl-wrap"><table><thead><tr><th>参数</th><th>之前</th><th>之后</th><th>时间</th></tr></thead><tbody>${
+        ch.map(c => `<tr><td style="white-space:nowrap">${esc(c.kind.slice(5))}</td><td class="t2">${esc(c.before)}</td><td>${esc(c.after)}</td>
+          <td class="num t2" style="white-space:nowrap">${fmtT(c.from)} → ${fmtT(c.to)}</td></tr>`).join('')}</tbody></table></div>`
+        : '<div class="empty">采到以来参数没有变过</div>'}</section>`;
+  },
   promo: p => `<section class="card"><div class="tbl-wrap"><table><thead><tr><th>规格</th><th>采集时间</th><th>活动</th><th>页面上的优惠</th><th>图上的机制</th></tr></thead><tbody>${
     p.skus.flatMap(s => [...s.obs].reverse().map((o,i) => `<tr class="sku-row">${i===0?`<td rowspan="${s.obs.length}"><b style="font-weight:500">${esc(s.name)}</b></td>`:''}
       <td class="num t2">${fmtT(o.time)}<div class="sm muted" style="font-family:var(--sans)">${esc(o.method)}</div></td><td>${esc(o.activity||'—')}</td>
@@ -626,7 +641,7 @@ pages.changes = (_, q={}) => {
   const kinds = [...new Set(D.changes.map(c=>c.kind))];
   const rows = D.changes.filter(c => !q.k || c.kind===q.k);
   return head('变化记录', '只比较同一规格、同一入口、同一账号的前后两次采集', `<button class="btn" data-act="xlsx">导出带图Excel</button>`) + `
-  <section class="card fade"><div class="toolbar"><select class="select" id="ck" aria-label="按变化类型筛选"><option value="">全部类型</option>${kinds.map(k=>`<option ${q.k===k?'selected':''}>${k}</option>`).join('')}</select>
+  <section class="card fade"><div class="toolbar"><select class="select" id="ck" aria-label="按变化类型筛选"><option value="">全部类型</option>${kinds.map(k=>`<option ${q.k===k?'selected':''}>${esc(k)}</option>`).join('')}</select>
     <div style="flex:1"></div><span class="muted sm">共 ${rows.length} 条</span></div>${changeTable(rows)}</section>`;
 };
 

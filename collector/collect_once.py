@@ -193,6 +193,14 @@ def strip_countdown(text):
     return m.group(1) if m else text
 
 
+def base_props(res):
+    """详情页「参数信息」（功效、备案号、净含量……），按页面顺序。"""
+    for info in ((res.get('componentsVO') or {}).get('extensionInfoVO') or {}).get('infos') or []:
+        if info.get('type') == 'BASE_PROPS':
+            return [{'title': i['title'], 'value': ' '.join(i['text'])} for i in info['items']]
+    return None
+
+
 def build_observation(res, desc_text, body, coupon_rows, detail_limit):
     """首屏数据加页面文字、优惠行，组装成一条观察。Playwright采集和Chrome扩展上传（collector/ingest.py）共用。"""
     obs = parse(res, desc_text, detail_limit)
@@ -211,6 +219,9 @@ def build_observation(res, desc_text, body, coupon_rows, detail_limit):
     for row_ in coupon_rows:
         row_['items'] = list(dict.fromkeys(strip_countdown(t) for t in row_['items']))
     obs['page_coupon_rows'] = coupon_rows
+    props = base_props(res)
+    if props is not None:  # 页面这次没下发参数信息就不记，免得和下一轮比出整组参数增减
+        obs['props'] = props
     have = {pr['text']: pr for pr in obs['promos']}
     for row_ in coupon_rows:
         state = {'已享受': 'applied', '可再享': 'available'}.get(row_['label'], 'unknown')

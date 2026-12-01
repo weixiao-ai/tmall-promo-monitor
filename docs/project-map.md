@@ -21,13 +21,14 @@
 | 11-20 | 采集由监测活动调度：活动前7天每天1轮，活动期每天3轮（0:30、12:00、20:30），没有活动不采 |
 | 11-20 | 品牌只是活动上的标签，品牌分权限、成员分品牌查看先不做 |
 | 11-20 | 分工：采集代码、服务器、网页由Claude直接做；只有用户点名的工单交给Codex |
+| 12-01 | 详情页参数信息（功效、备案号等）取首屏数据里的`componentsVO.extensionInfoVO`中`BASE_PROPS`那组，不读图片；按参数名逐项比较变化 |
 | 11-20 | 代码写法：同一件事只查一次，不给自己人手动操作的功能做防护，注释只写看不出来的原因，测试花在有业务风险的地方 |
 
 ## 现在怎么跑
 
 1. 网页「监测活动」建活动：`demo/app_template.html`（服务器上是`/usr/share/nginx/html/monitor/index.html`），保存到`collector/web.py`的`save_campaigns`，存服务器`results/state/campaigns.json`。
 2. 扩展定时醒来：`extension/background.js`的`runRound`。先`GET /api/ingest/shops`拿今天要读榜的店，打开销量页，`extension/hook.js`截列表请求，`extension/shop-top-items.js`解析，`POST /api/ingest/ranking`；服务器存`results/rankings/<日期>/`，进榜商品加进活动并登记到`data/feasibility/watchlist.csv`。
-3. 再`GET /api/ingest/watchlist`拿这一轮要采的商品（排期规则`collector/schedule.py`），逐个打开商品页，`POST /api/ingest/item`；服务器`collector/ingest.py`校验入库到`results/full/<批次>/`，同时存首屏组件原文`components.json`。
+3. 再`GET /api/ingest/watchlist`拿这一轮要采的商品（排期规则`collector/schedule.py`），逐个打开商品页，`POST /api/ingest/item`；服务器`collector/ingest.py`校验入库到`results/full/<批次>/`，同时存首屏组件原文`components.json`；详情页参数信息由`collector/collect_once.py`的`base_props`拆进观察的`props`。
 4. 一轮结束`POST /api/ingest/finish`，服务器跑`collector/after-upload.sh`：识别主图、没采全发飞书（`collector/notify.py`）。
 5. 网页首页复盘按活动汇总：`collector/recap.py`，只算这个活动的商品。
 

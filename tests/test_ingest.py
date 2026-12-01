@@ -98,6 +98,17 @@ class IngestTest(unittest.TestCase):
         saved = json.loads((self.root / 'full' / RUN / 'w001' / 'components.json').read_text())
         self.assertEqual(saved, page['componentsVO'])
 
+    def test_ok_item_keeps_detail_page_props_in_page_order(self):
+        page = res()
+        page['componentsVO']['extensionInfoVO'] = {'infos': [
+            {'type': 'GUARANTEE', 'title': '保障', 'items': [{'title': '保障', 'text': ['假一赔四']}]},
+            {'type': 'BASE_PROPS', 'title': '参数', 'items': [{'title': '核心功效', 'text': ['保湿 抗皱']},
+                                                            {'title': '原料成分', 'text': ['胜肽']}]}]}
+        self.ing.item(self.ok_item(res=page))
+        rec = json.loads((self.root / 'full' / RUN / 'w001' / 'observation.json').read_text())
+        self.assertEqual(rec['observation']['props'], [{'title': '核心功效', 'value': '保湿 抗皱'},
+                                                       {'title': '原料成分', 'value': '胜肽'}])
+
     def test_countdown_copy_of_coupon_not_stored_as_separate_promo(self):
         self.ing.item(self.ok_item(coupon_rows=[{'label': '已享受', 'items': ['超级立减68元', '17元红包', '17元红包21:38']}]))
         rec = json.loads((self.root / 'full' / RUN / 'w001' / 'observation.json').read_text())
@@ -205,6 +216,27 @@ class HistoryCountdownTest(unittest.TestCase):
         self.assertEqual([x['label'] for x in offers_of(o('17元红包28:06')['promos'])], ['超级立减73元', '17元红包'])
         changes = changes_between({'observation': o('17元红包28:06')}, {'observation': o('17元红包26:51')}, {})
         self.assertFalse([c for c in changes if '优惠' in c['kind']])
+
+
+class PropsChangeTest(unittest.TestCase):
+    """参数信息按参数名逐项比较：页面只调换顺序不算变化，之前没存参数的旧数据不比。"""
+    def obs(self, props):
+        o = {'item': {'item_id': '100'}, 'skus': [], 'images': [], 'promos': [], 'page_coupon_rows': []}
+        if props is not None:
+            o['props'] = [{'title': t, 'value': v} for t, v in props]
+        return {'observation': o, 'observed_at': '2026-11-30T10:00:00+00:00'}
+
+    def test_changed_added_removed_props_reported_order_ignored(self):
+        from collector.web import changes_between
+        a = self.obs([('功效', '保湿'), ('净含量', '50g 100g'), ('质地', '霜状')])
+        b = self.obs([('净含量', '50g'), ('功效', '保湿'), ('原料成分', '胜肽')])
+        got = {(c['kind'], c['before'], c['after']) for c in changes_between(a, b, {})}
+        self.assertEqual(got, {('参数变了：净含量', '50g 100g', '50g'), ('参数变了：质地', '霜状', '—'),
+                               ('参数变了：原料成分', '—', '胜肽')})
+
+    def test_old_observation_without_props_not_compared(self):
+        from collector.web import changes_between
+        self.assertEqual(changes_between(self.obs(None), self.obs([('功效', '保湿')]), {}), [])
 
 
 if __name__ == '__main__':

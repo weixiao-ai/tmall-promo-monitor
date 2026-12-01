@@ -303,6 +303,12 @@ def changes_between(prev, cur, names):
     ga, gb = images_of(a, 'gallery'), images_of(b, 'gallery')
     if ga and gb and ga != gb:
         out.append({'sku': '商品', 'kind': '轮播图换了', 'before': f'{len(ga)}张', 'after': f'{len(gb)}张', 'diff': None})
+    if 'props' in a and 'props' in b:  # 11-20以前的观察和页面没下发参数信息的那次没有props，不比
+        pa_, pb_ = ({x['title']: x['value'] for x in o['props']} for o in (a, b))
+        for t in [*pb_, *(t for t in pa_ if t not in pb_)]:
+            if pa_.get(t) != pb_.get(t):
+                out.append({'sku': '商品参数', 'kind': f'参数变了：{t}', 'before': pa_.get(t, '—'),
+                            'after': pb_.get(t, '—'), 'diff': None})
     ea, eb = (a.get('campaign_belt') or {}).get('end'), (b.get('campaign_belt') or {}).get('end')
     if ea != eb:
         out.append({'sku': '商品', 'kind': '活动横幅结束时间', 'before': beijing(ea) if ea else '没有横幅',
@@ -383,6 +389,8 @@ def build_state():
                          'runs': [{'time': r['observed_at'], 'pv': parser_version(r['observation']),
                                    'shot': (f"api/shot/{r['_batch']}/{row['watch_id']}"
                                             if (r.get('screenshot') or {}).get('path') else None)} for r in hist],
+                         'props': next(({'time': r['observed_at'], 'items': r['observation']['props']}
+                                         for r in reversed(hist) if r['observation'].get('props')), None),
                          'rank': latest.get('rank'), 'sales': latest['item'].get('sales_text'),
                          'extras': {'banner': images_of(latest, 'banner'), 'detail': images_of(latest, 'detail')},
                          'screenshot': (f"api/shot/{hist[-1]['_batch']}/{row['watch_id']}"
