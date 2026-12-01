@@ -1,0 +1,227 @@
+<title>竞品监测的数据接口</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* 布局：单列讲义，顶部一条数据流向图，下面按「淘宝页面 → 自家服务器 → 存放位置 → 课堂演示」四节往下讲 */
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --panel-2:#eef1f5; --line:#d9dee6;
+  --fg:#1b2330; --fg-2:#4a5566; --muted:#7a8494;
+  --accent:#e0461f; --accent-soft:#fde9e3;
+  --blue:#2457c5; --blue-soft:#e4ecfb; --green:#1f7a4d; --green-soft:#e2f3ea; --amber:#9a5b00; --amber-soft:#fbf0dc;
+  --sans:-apple-system,"PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",sans-serif;
+  --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,"PingFang SC",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12161d; --panel:#1a2029; --panel-2:#222a35; --line:#323b48;
+  --fg:#e8ecf2; --fg-2:#b2bccb; --muted:#8792a3;
+  --accent:#ff7a52; --accent-soft:#3a2219;
+  --blue:#7fa6ff; --blue-soft:#1c2a47; --green:#6fd3a0; --green-soft:#16302a; --amber:#f0b45a; --amber-soft:#33281a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12161d; --panel:#1a2029; --panel-2:#222a35; --line:#323b48;
+  --fg:#e8ecf2; --fg-2:#b2bccb; --muted:#8792a3;
+  --accent:#ff7a52; --accent-soft:#3a2219;
+  --blue:#7fa6ff; --blue-soft:#1c2a47; --green:#6fd3a0; --green-soft:#16302a; --amber:#f0b45a; --amber-soft:#33281a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.7 var(--sans);margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding-block:40px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:40px}
+h1{font-size:30px;line-height:1.3;margin:0;text-wrap:balance;letter-spacing:.02em}
+h2{font-size:21px;margin:0;display:flex;gap:10px;align-items:baseline;text-wrap:balance}
+h2 .no{font:600 13px var(--mono);color:var(--accent)}
+h3{font-size:16px;margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+p{margin:0;max-width:68ch}
+.lead{color:var(--fg-2);font-size:16px}
+code{font:13px var(--mono);background:var(--panel-2);border-radius:4px;padding:1px 5px;word-break:break-all}
+section{display:grid;gap:18px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:12px;min-width:0}
+.tag{font:600 11px var(--mono);letter-spacing:.06em;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.t-doc{background:var(--green-soft);color:var(--green)} .t-xhr{background:var(--blue-soft);color:var(--blue)}
+.t-jsonp{background:var(--amber-soft);color:var(--amber)} .t-cdn,.t-dom{background:var(--panel-2);color:var(--fg-2)}
+.t-sign{background:var(--accent-soft);color:var(--accent)}
+dl.kv{display:grid;grid-template-columns:88px 1fr;gap:6px 14px;margin:0;font-size:14px}
+dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;min-width:0}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--panel-2);color:var(--fg-2);font-weight:600;font-size:13px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td:first-child code{white-space:nowrap;word-break:normal}
+.note{font-size:14px;color:var(--fg-2);background:var(--panel-2);border-radius:8px;padding:10px 14px}
+.warn{background:var(--amber-soft);color:var(--amber)}
+/* 数据流向 */
+.flow{display:grid;grid-template-columns:1.2fr auto 1fr auto 1fr;gap:12px;align-items:stretch}
+.node{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:8px;align-content:start;min-width:0}
+.node b{font-size:15px}
+.node ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13px;color:var(--fg-2)}
+.node li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.arrow{display:grid;place-items:center;color:var(--muted);font:12px var(--mono);text-align:center;gap:2px}
+.arrow span{font-size:22px;line-height:1;color:var(--accent)}
+@media (max-width:820px){.flow{grid-template-columns:1fr}.arrow span{transform:rotate(90deg)}}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}}
+ol.steps{margin:0;padding-left:22px;display:grid;gap:12px;max-width:72ch}
+.copy{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.copy code{flex:1;min-width:0;padding:8px 10px}
+button{font:13px var(--sans);border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+
+<div class="wrap">
+  <header style="display:grid;gap:10px">
+    <h1>竞品监测用到的接口和数据位置</h1>
+    <p class="lead">扩展装在正常打开的Chrome里，页面自己去请求数据，扩展只在旁边截一份返回内容，不自己去调淘宝接口。截到的数据签名后上传到自家服务器，网页再从服务器读出来做复盘。</p>
+  </header>
+
+  <div class="flow" aria-label="数据流向">
+    <div class="node"><b>淘宝商品页、店铺页</b>
+      <ul>
+        <li><span class="tag t-doc">随文档</span><code>__ICE_APP_CONTEXT__</code></li>
+        <li><span class="tag t-xhr">XHR</span><code>mtop.taobao.detail.getdesc</code></li>
+        <li><span class="tag t-jsonp">JSONP</span><code>/i/asynSearch.htm</code></li>
+      </ul></div>
+    <div class="arrow"><span>→</span>hook.js<br>只读截取</div>
+    <div class="node"><b>Chrome扩展</b>
+      <ul><li><code>background.js</code> 定时开页、读数据、截首屏</li><li><span class="tag t-sign">签名</span>上传 <code>/api/ingest/*</code></li></ul></div>
+    <div class="arrow"><span>→</span>入库</div>
+    <div class="node"><b>服务器</b>
+      <ul><li><code>results/</code> 每轮快照、图片原图</li><li>网页读 <code>/api/state</code> 做复盘</li></ul></div>
+  </div>
+
+  <section>
+    <h2><span class="no">1</span>淘宝页面上的数据来源</h2>
+
+    <div class="card">
+      <h3>商品页首屏数据 <span class="tag t-doc">随文档下发，严格说不是XHR</span></h3>
+      <dl class="kv">
+        <dt>在哪里</dt><dd>打开 <code>detail.tmall.com/item.htm?id=商品ID</code>，页面HTML里自带一段脚本数据：<code>window.__ICE_APP_CONTEXT__.loaderData.home.data.res</code></dd>
+        <dt>怎么拿</dt><dd>扩展用 <code>chrome.scripting.executeScript</code> 在页面环境里读这个变量</dd>
+        <dt>结构</dt><dd>和 <code>pcdetail.data.adjust</code> 接口返回的 data 一样，包含全部规格的价格，不用逐个点规格</dd>
+      </dl>
+      <div class="tbl"><table>
+        <thead><tr><th>字段路径（都在 res 下）</th><th>取什么</th><th>存成</th></tr></thead>
+        <tbody>
+          <tr><td><code>item.itemId</code></td><td>商品ID，入库时核对是不是这个商品</td><td><code>item.item_id</code></td></tr>
+          <tr><td><code>componentsVO.titleVO</code></td><td>标题 <code>title.title</code>、销量文字 <code>salesDesc</code></td><td><code>item.title</code></td></tr>
+          <tr><td><code>seller</code></td><td>店铺编号、卖家编号、店名</td><td><code>shop</code></td></tr>
+          <tr><td><code>skuBase.props</code></td><td>规格名和规格图，按 <code>pid:vid</code> 对应</td><td><code>skus[].name</code></td></tr>
+          <tr><td><code>skuBase.skus</code></td><td>每个规格的 <code>skuId</code>、<code>propPath</code></td><td><code>skus[]</code></td></tr>
+          <tr><td><code>skuCore.sku2info</code></td><td>每个规格的 <code>price</code>（优惠前）、<code>subPrice</code>（如平台加补后）、库存文字</td><td><code>skus[].price</code><br><code>skus[].sub_price</code></td></tr>
+          <tr><td><code>componentsVO.priceVO</code></td><td>首屏大字价格和价格标签；<code>mainBelt.rightBelt</code> 是活动横幅起止时间</td><td><code>page_price</code><br><code>campaign_belt</code></td></tr>
+          <tr><td><code>componentsVO.extensionInfoVO.infos</code></td><td><code>DAILY_COUPON</code>、<code>BIG_MARK_DOWN_COUPON</code> 是已享受的优惠，<code>CAN_BE_ENJOYED_AGAIN</code> 是可再享</td><td><code>promos</code></td></tr>
+          <tr><td><code>componentsVO.extensionInfoVO.infos</code></td><td><code>BASE_PROPS</code> 是详情页「参数信息」：功效、核心功效、备案号、原料成分、净含量、适合肤质</td><td><code>props</code></td></tr>
+          <tr><td><code>componentsVO.promotionBannerVO</code></td><td>优惠横幅标题，如首单礼金</td><td><code>promos</code></td></tr>
+          <tr><td><code>componentsVO.rankEndorsePcDetailVO</code></td><td>榜单名次</td><td><code>rank</code></td></tr>
+          <tr><td><code>componentsVO.itemEndorseVO</code></td><td>商品背书标签</td><td><code>endorse</code></td></tr>
+          <tr><td><code>componentsVO.headImageVO.images</code></td><td>轮播图链接</td><td><code>images</code></td></tr>
+        </tbody></table></div>
+      <p class="note">每次还把整个 <code>componentsVO</code> 原样存一份 <code>components.json</code>，以后要新字段可以从历史数据里补拆，参数信息就是这样补录的。</p>
+      <p class="note warn">不保存：<code>deliveryVO</code>、<code>getaddresslist</code>（含收货地址），<code>plusViewVO.headAtmosphereBeltVO</code>（账号专属提示）。课上展开 res 时不要点开这几块。</p>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>详情图 <span class="tag t-xhr">XHR / fetch</span></h3>
+        <dl class="kv">
+          <dt>请求</dt><dd><code>h5api.m.tmall.com/h5/mtop.taobao.detail.getdesc/1.0/</code>，往下加载详情时页面自己发</dd>
+          <dt>怎么截</dt><dd><code>hook.js</code> 改写页面的 <code>XMLHttpRequest.open/send</code> 和 <code>fetch</code>，地址命中就把返回文字留一份到 <code>window.__tpmDesc</code>，原请求照常完成</dd>
+          <dt>取什么</dt><dd>返回里所有 <code>img.alicdn.com</code> 图片链接，按顺序取前3张</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h3>店铺销量榜 <span class="tag t-jsonp">JSONP，偶尔是XHR</span></h3>
+        <dl class="kv">
+          <dt>打开</dt><dd><code>店铺域名/search.htm?orderType=hotsell_desc</code>；有店内搜索词时用 <code>view_shop.htm?search=y&amp;keyword=GBK编码</code></dd>
+          <dt>请求</dt><dd><code>店铺域名/i/asynSearch.htm?...&amp;callback=jsonp123</code>，返回 <code>jsonp123("HTML片段")</code>。参数都是页面生成的，扩展不自己拼</dd>
+          <dt>怎么截</dt><dd>监听插进页面的 <code>&lt;script src&gt;</code>，在页面回调被调用时顺手读参数</dd>
+          <dt>取什么</dt><dd><code>.J_TItems dl.item</code> 的顺序就是名次，<code>a.item-name</code> 取商品ID和链接，<code>shop_id</code> 核对店铺</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h3>图片文件 <span class="tag t-cdn">CDN下载</span></h3>
+        <p>图片不经过浏览器。服务器收到链接后自己下载 <code>img.alicdn.com</code> 的原图，按文件内容的SHA-256去重保存。这是下载图片文件，不是淘宝的数据接口。</p>
+      </div>
+      <div class="card">
+        <h3>读页面显示内容的例外 <span class="tag t-dom">页面元素</span></h3>
+        <p>登录和验证判断（是否跳到 login. 或 passport. 域名、有没有看得见的验证框）；首屏截图；价格下面「已享受」「可再享」两行目前还读页面元素，网络字段已找到，等核对完再换。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="no">2</span>自家服务器的接口</h2>
+    <p class="lead">后台是 <code>collector/web.py</code>，nginx 把 <code>/monitor/api/</code> 转给它，浏览器里的路径前面要加 <code>/monitor</code>。</p>
+
+    <div class="card">
+      <h3>扩展上传 <span class="tag t-sign">每个请求都签名</span></h3>
+      <p class="note">请求头带 <code>X-Ts</code>（秒级时间戳）和 <code>X-Sig</code>。<code>X-Sig</code> 是用密钥对「时间戳、方法、路径、请求体的SHA-256」四行算的 HMAC-SHA256。时间差超过5分钟、签名不对、同一个签名用第二次，都会被拒。</p>
+      <div class="tbl"><table>
+        <thead><tr><th>方法和路径</th><th>什么时候调</th><th>内容</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /api/ingest/shops</code></td><td>每天第一轮开头</td><td>今天要读榜的店铺、取前几名</td></tr>
+          <tr><td><code>POST /api/ingest/ranking</code></td><td>每读完一家店</td><td>榜单名次、商品ID、链接、图片；进榜商品自动加进活动</td></tr>
+          <tr><td><code>GET /api/ingest/watchlist</code></td><td>读完榜单后</td><td>这一轮要采的商品清单，按监测活动排期</td></tr>
+          <tr><td><code>POST /api/ingest/item</code></td><td>每采完一个商品</td><td>首屏数据 res、详情文字、优惠两行、截图；服务器校验后入库并下载图片</td></tr>
+          <tr><td><code>POST /api/ingest/finish</code></td><td>一轮结束</td><td>每个商品的结果、是否中途停止、哪台电脑采的；随后发飞书、识别主图</td></tr>
+        </tbody></table></div>
+    </div>
+
+    <div class="card">
+      <h3>网页读写</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>方法和路径</th><th>用途</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /api/state</code></td><td>网页全部数据：商品、规格价格历史、参数信息、变化记录、采集批次、活动和复盘</td></tr>
+          <tr><td><code>GET /api/img/&lt;sha256&gt;</code></td><td>按内容哈希取归档图片</td></tr>
+          <tr><td><code>GET /api/shot/&lt;批次&gt;/&lt;商品编号&gt;</code></td><td>某一次采集的首屏截图</td></tr>
+          <tr><td><code>GET /api/export.xlsx</code></td><td>导出带图Excel</td></tr>
+          <tr><td><code>GET /api/recap.xlsx?c=&amp;g=</code></td><td>导出活动复盘Excel，c是活动，g是竞品组</td></tr>
+          <tr><td><code>POST /api/campaigns</code></td><td>保存监测活动</td></tr>
+          <tr><td><code>POST /api/products</code></td><td>粘贴链接登记新商品</td></tr>
+          <tr><td><code>POST /api/products/&lt;编号&gt;/meta</code></td><td>改竞品组和代表规格</td></tr>
+          <tr><td><code>POST /api/products/&lt;编号&gt;/toggle</code></td><td>暂停或恢复</td></tr>
+          <tr><td><code>POST /api/reviews/&lt;sha256&gt;</code></td><td>保存主图识别结果的人工审核</td></tr>
+        </tbody></table></div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="no">3</span>数据存在哪</h2>
+    <p class="lead">服务器代码目录 <code>/opt/tmall-promo-monitor/feasibility</code>，下面的路径都相对这里。</p>
+    <div class="tbl"><table>
+      <thead><tr><th>内容</th><th>位置</th></tr></thead>
+      <tbody>
+        <tr><td>每一轮采集</td><td><code>results/full/20261201T024406Z/</code>（批次名是开始时间，UTC）</td></tr>
+        <tr><td>一轮的汇总</td><td><code>results/full/&lt;批次&gt;/batch.json</code></td></tr>
+        <tr><td>某个商品这一次的观察</td><td><code>results/full/&lt;批次&gt;/w001/observation.json</code>，规格价格、优惠、参数信息、图片清单都在 <code>observation</code> 里</td></tr>
+        <tr><td>首屏组件原文</td><td><code>results/full/&lt;批次&gt;/w001/components.json</code>（11月20日起）</td></tr>
+        <tr><td>首屏截图</td><td><code>results/full/&lt;批次&gt;/w001/first-screen.jpg</code></td></tr>
+        <tr><td>图片原图</td><td><code>results/images/哈希前两位/&lt;sha256&gt;.webp</code></td></tr>
+        <tr><td>主图识别结果</td><td><code>results/vision/&lt;sha256&gt;.json</code></td></tr>
+        <tr><td>店铺销量榜</td><td><code>results/rankings/&lt;日期&gt;/</code>（第一次读榜后才有）</td></tr>
+        <tr><td>监测活动</td><td><code>results/state/campaigns.json</code></td></tr>
+        <tr><td>竞品组、代表规格</td><td><code>results/state/meta.json</code></td></tr>
+        <tr><td>人工审核</td><td><code>results/state/reviews.json</code></td></tr>
+        <tr><td>商品登记表</td><td><code>data/feasibility/watchlist.csv</code></td></tr>
+      </tbody></table></div>
+  </section>
+
+  <section>
+    <h2><span class="no">4</span>课上演示步骤</h2>
+    <ol class="steps">
+      <li>打开一个天猫商品页，按F12，在Console里输入下面这行，展开 <code>extensionInfoVO.infos</code>：找到 <code>BASE_PROPS</code> 是参数信息，<code>DAILY_COUPON</code> 是已享受的优惠。
+        <div class="copy" style="margin-top:8px"><code id="snip">window.__ICE_APP_CONTEXT__.loaderData.home.data.res.componentsVO</code><button type="button" id="copy-btn">复制</button></div></li>
+      <li>切到Network，过滤 <code>getdesc</code>，往下滚页面，看详情接口什么时候发出来，Response里能搜到 <code>img.alicdn.com</code>。</li>
+      <li>打开店铺首页，点「销量」排序，Network过滤 <code>asynSearch</code>，Response是 <code>jsonp数字("HTML")</code>。</li>
+      <li>对照服务器上同一个商品的 <code>observation.json</code>，讲原始字段怎么变成网页上的价格和参数。</li>
+    </ol>
+    <p class="note warn">首屏截图里有淘宝昵称和收货城市；Console展开 res 时不要点开 <code>deliveryVO</code>。</p>
+  </section>
+</div>
+
+<script>
+document.getElementById('copy-btn').addEventListener('click', e => {
+  const t = document.getElementById('snip').textContent, b = e.currentTarget;
+  navigator.clipboard.writeText(t).then(() => { b.textContent = '已复制'; setTimeout(() => b.textContent = '复制', 1500); })
+    .catch(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('snip')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+});
+</script>
