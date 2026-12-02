@@ -300,3 +300,72 @@ erDiagram
 
 新增品牌、品牌负责人、关注店铺三张表，升级店铺表和商品表，`watch_item`从「一个监测入口」改为「一个品牌盯一个商品」，采集任务改挂商品。完整表设计见`docs/pm-20261114-brand-shop-structure.md`第6节，以那里为准。
 
+
+## 10．2026-12-01 MySQL落地版（取代第5、8、9节，2026-12-01用户确认）
+
+背景：11-13定了数据分层写进阿里云MySQL，之后采集方式换成Chrome扩展，数据一直只存服务器文件，MySQL没有落地（详见`docs/project-map.md`）。本节按现在实际采到的数据重新定表，只建有数据来源的表；第5、8节里网页账号、采集账号、提醒规则、采集任务租约这些现在没有对应功能的表不建。
+
+### 10.1 怎么写入
+
+- 库：阿里云RDS新建`tmall_promo_monitor`，不用`tmall_promo_monitor_test`（里面有别的程序写的`_youyang`表）。
+- 服务器文件继续保留，作为原始备份；每轮上传完成后（`collector/after-upload.sh`）把这一轮写进MySQL，历史48轮一次性补导。
+- ODS只追加：同一条采集记录（批次号＋watch_id）再导一次不新增、不改。
+- DIM按最新一次采集更新当前值；DWD由ODS重新算出，同一条采集记录重导时先删后插，结果一样。
+- 活动、代表规格、审核结果现在仍由网页存在`results/state/*.json`，每次入库时整份同步到对应的DIM表，以文件为准；网页以后改读MySQL时再把写入也搬过来。
+- 图片文件留在服务器`results/images/`，库里只存SHA-256和服务器路径；OSS以后再接。
+- 不入库：收货地址、账号专属提示（采集时已经不保存）；首屏截图只存路径。
+- 时间统一存UTC，另存北京日期和时段（0:30／12:00／20:30），方便按天按轮查。金额按分存整数。
+
+### 10.2 ODS：原样落库
+
+| 表 | 一行是什么 | 主键 | 字段 |
+|---|---|---|---|
+| ods_crawl_batch | 一轮采集 | run_id | source（chrome_extension／home／旧服务器采集为空）、agent（mac／server／windows）、started_at、ended_at、stopped、stopped_at、raw_json（整份batch.json）、loaded_at |
+| ods_item_capture | 一个商品在一轮里的采集记录 | run_id＋watch_id | product_id、status（complete／partial／login_required／verification_required等）、login_state、collector、started_at、observed_at、ended_at、page_seconds、image_seconds、images_failed、screenshot_path、verify_note、record_json（整份observation.json）、components_json（首屏组件原文，有就存）、loaded_at |
+| ods_shop_ranking | 一家店一天的销量榜 | rank_day＋shop_key | fetched_at、raw_json。现在还没有数据，表先建 |
+| ods_image_recognition | 一张图被一个模型识别一次 | sha256＋model＋prompt_sha256 | started_at、returned_model、cost_cny、usage_json、output_json |
+
+### 10.3 DIM：维度
+
+| 表 | 一行是什么 | 主键 | 字段 |
+|---|---|---|---|
+| dim_shop | 一家店 | shop_id（平台shopId） | seller_id、shop_name、seller_type、first_seen_at、last_seen_at |
+| dim_product | 一个商品 | product_id | shop_id、title（最新）、first_seen_at、last_seen_at |
+| dim_sku | 一个规格 | sku_id | product_id、sku_name（最新）、prop_path、first_seen_at、last_seen_at |
+| dim_image | 一份图片文件 | sha256 | server_path、byte_size、width、height、format、first_seen_at |
+| dim_watch_item | 商品登记表的一行 | watch_id | product_id、source_url（完整链接，保留活动参数）、group_name、main_sku_id（来自meta.json） |
+| dim_campaign | 一个监测活动 | campaign_id | name、brand、start_date、end_date、phases_json、shops_json（锁定店铺、搜索词、前几名） |
+| dim_campaign_product | 活动里的一个商品 | campaign_id＋product_id | source（指定商品／店铺榜单）、source_url、excluded |
+
+### 10.4 DWD：清洗后的明细
+
+| 表 | 粒度 | 字段 |
+|---|---|---|
+| dwd_item_capture | 一次商品采集 | run_id、watch_id、product_id、shop_id、status、agent、observed_at、bj_date、slot、title、sales_text、price_label、price_fen、extra_price_label、extra_price_fen、price_qualifier、rank_name、rank_number、belt_start、belt_end、detail_image_total、dom_check_match、parser_version |
+| dwd_sku_price | 一次采集×一个规格 | run_id、watch_id、sku_id、sku_name、price_label、price_fen、sub_price_label、sub_price_fen（价格标签照抄页面，如优惠前、平台加补后）、stock_text、buy_limit |
+| dwd_promo | 一次采集×一条优惠 | run_id、watch_id、seq、source_type、group_title、promo_text（去掉末尾剩余时间）、raw_text（原文）、sku_scope、state、included_in_price（是／否／未知）、account_specific |
+| dwd_coupon_row | 一次采集×优惠行的一项 | run_id、watch_id、row_label（已享受／可再享）、seq、item_text |
+| dwd_image_occurrence | 一次采集×一张图 | run_id、watch_id、seq（这次采集里的先后）、role（主图／规格图／详情图／活动横幅）、position、sku_id、sha256、source_url、status、downloaded_at。规格图每个规格都从1排，所以主键用seq |
+| dwd_image_set | 一次采集×角色 | 这一角色全部图片按顺序拼出的指纹；有图没下载成功就不算指纹 |
+| dwd_product_prop | 一次采集×一项参数 | run_id、watch_id、seq、prop_name、prop_value |
+| dwd_image_mechanism | 一张图×识别出的一条机制 | sha256、seq、source（模型／人工审核）、model、mech_type、evidence_text、amount_yuan、threshold_yuan、quantity、gifts_json、applicable_spec、review_verdict（来自reviews.json，没审为空） |
+
+优惠沿用页面的叫法：不把「优惠前」改称原价，不把预计券后价当成交价，不把「享正装量」写成赠送正装。
+
+### 10.5 DWS和ADS：先做视图
+
+| 视图 | 粒度 | 用途 |
+|---|---|---|
+| dws_sku_price_slot | 规格×北京日期×时段 | 每个时段一条价格，没采到就是空，不往前补 |
+| dws_promo_period | 商品×优惠文字 | 第一次、最后一次看到的时间，给时间线用 |
+| dws_image_set_version | 商品×角色×一次采集 | 带上前一次的指纹，变了就是换图 |
+| dws_capture_pair | 一次成功采集 | 同一商品前一次、前两次成功采集，变化提醒用 |
+| ads_price_detail | 一个规格一次采集 | 每日价格明细（Excel）：店、商品、规格、价格、优惠、规格图 |
+| ads_change_alert | 一次变化 | 改价、新优惠、优惠结束、换图、规格新增、规格下架（连续两次没出现），带前后值和两次采集时间；两次的优惠识别规则版本不同时不比优惠增减；某一轮这个规格整个没有价格算没采到，不算改价 |
+| ads_product_timeline | 商品×日期×时段 | 单品时间线：各规格价格和当时的优惠 |
+
+### 10.6 历史数据的差异
+
+48轮、229条商品记录里，parser_version有3、2和空三种；早期服务器采集的记录没有collector字段，`shop`、`page_coupon_rows`、`props`在早期记录里没有。缺的字段入库为空，不补、不猜。
+
+建表语句在`collector/warehouse.sql`，入库程序`collector/warehouse.py`，测试`tests/test_warehouse.py`。

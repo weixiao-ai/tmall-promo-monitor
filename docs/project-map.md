@@ -14,6 +14,7 @@
 | 11-13 | 优惠前不叫原价，预计券后价不当成交价，享正装量不写成赠送正装；价格照抄页面标签 |
 | 11-13 | 每次采集追加快照，图片按内容哈希存原图，导出用当时的图 |
 | 11-13 | 首页是活动复盘 |
+| 11-13 | 数据按ODS到ADS分层写进阿里云MySQL（数据模型草案D5、D7、D27）。12-02落地：库`tmall_promo_monitor`，表设计见数据模型草案第10节；服务器文件继续保留作原始备份，网页和Excel暂时还读文件 |
 | 11-14 | 采集用Chrome扩展，在用户正常打开的Chrome里、用本人扫码的登录；遇到登录页或可见滑块就停，由本人处理；不做规避检测的事（隐藏自动化标记、指纹、代理、自动过验证） |
 | 11-20 | 不在服务器上开淘宝（机房IP会被识别）；常驻采集机以后是家里的Windows电脑，现在是Mac |
 | 11-20 | 数据只取页面自己发出的请求的返回和随页面下发的原始数据，不读页面上显示的文字（登录、滑块判断和首屏截图除外）；不脱离浏览器直接调淘宝接口 |
@@ -31,6 +32,7 @@
 3. 再`GET /api/ingest/watchlist`拿这一轮要采的商品（排期规则`collector/schedule.py`），逐个打开商品页，`POST /api/ingest/item`；服务器`collector/ingest.py`校验入库到`results/full/<批次>/`，同时存首屏组件原文`components.json`；详情页参数信息由`collector/collect_once.py`的`base_props`拆进观察的`props`。
 4. 一轮结束`POST /api/ingest/finish`，服务器跑`collector/after-upload.sh`：识别主图、没采全发飞书（`collector/notify.py`）。
 5. 网页首页复盘按活动汇总：`collector/recap.py`，只算这个活动的商品。
+6. 同一个`after-upload.sh`在识图之后跑`python -m collector.warehouse load --run-id <批次>`，把这一轮写进阿里云MySQL（`collector/warehouse.py`、`collector/warehouse.sql`）。对账`python -m collector.warehouse check`，粒度核对和查数SQL在`docs/warehouse-grain-check.sql`。数据库密码加密存在服务器`mysql.enc`，用户运行`collector/set-db.sh`保存。
 
 签名密钥、飞书地址只在服务器和本机`extension/config.local.js`，不进仓库和聊天。
 
@@ -42,12 +44,13 @@
 
 ## 还没做完
 
+- 网页复盘和Excel改从MySQL读：库里数据和文件核对一致后再切。
+- 规格价格整格为空：12-02入库时发现，同一规格在相邻两轮之间价格时有时无（547次），不只12-01那两轮。原因没查，变化提醒已不把它算改价。
 - 优惠行改读`componentsVO`：等`components.json`攒够数据，和页面上读到的两行逐个对比11个商品，全对上再换（工单03第二轮复查）。
 - 建双12活动：等用户给日期和要锁定的护肤品竞品店铺。
 - 家里Windows电脑装扩展。
 - 自家销量对照图：用户导出生意参谋日报，和竞品调价时间点画在一起。
 - 给品牌方的复盘报告：首屏截图要打码（`collector/collect_once.py`里的`MASK_JS`）。
-- MySQL迁移：`docs/data-model-draft-20261113.md`还没加监测活动和榜单的表。
 
 ## 已经放弃的方向
 

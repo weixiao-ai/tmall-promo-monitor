@@ -13,3 +13,8 @@ fi
 set -a; source /root/.config/tmall-feasibility/cookie-key.env; set +a
 timeout 1800 .venv/bin/python -m collector.recognize >> results/collect-cron.log 2>&1
 echo "== $(date -Is) recognize exit $?" >> results/collect-cron.log
+# 识图之后再入库，这一轮新识别的主图机制一起进MySQL
+if [[ "${1:-}" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; then
+    timeout 600 .venv/bin/python -m collector.warehouse load --run-id "$1" >> results/collect-cron.log 2>&1
+    echo "== $(date -Is) warehouse exit $?" >> results/collect-cron.log
+fi
