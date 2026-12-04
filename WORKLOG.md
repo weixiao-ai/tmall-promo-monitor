@@ -450,3 +450,12 @@
 - 扩展0.2.2：`manifest.json`、`hook.js`、`background.js`补齐`item.taobao.com`支持（与服务端`parse_link`一致）；上传接口仅在`403 stale_request`且超时60秒时按电脑睡眠中断，不再把服务端504/500误判为睡眠。
 - 网页端：`demo/app_template.html`移除阻塞国内加载的Google Fonts外链；2分钟自动刷新跳过活动编辑和审核页及输入焦点状态；`cf-shop-add`按后端`shop_url`规则支持`?shop_id=`并拦截非店铺域名。
 - 尚未部署到服务器，扩展改动提交后需跑`bash tools/release-extension.sh`再刷新。
+
+## 2026-12-04 MySQL分层精简（Claude）
+
+- 用户写了`docs/warehouse-redesign-20261204.md`初稿，让Claude按第一性原理核实。对照`warehouse.sql`、`warehouse.py`、`recap.py`、`web.py`逐条核对：表数、孤儿视图、工具视图、`dwd_coupon_row`重复（采集时已并进`promos`）都属实；「下游零引用」「性能」两条理由不成立（网页还不读MySQL；251条记录的量级下窗口视图几毫秒）；`dim_product`合并`dim_watch_item`会出错（两表刷新方式相反，`watch_id`是观察环境）；初稿漏了根本问题：和上一次采集比的规则在`web.py`、`ads_change_alert`、`recap.py`各有一份，已经对不上。
+- 用户同意后改写文档：比较规则只在`collector/warehouse.py`的`change_rows`实现一份，按`watch_id`相邻两次成功采集比，结果存新表`dwd_change_event`；图片、首图、参数某次没拿到时跟最近一次拿到的比；规格下架按D14；优惠按页面展示口径（复用`web.offers_of`）。DWS不建，复盘继续由`recap.py`算。`dwd_image_mechanism`改名`dim_image_mechanism`；`dwd_image_set`、`dwd_product_prop`、`dwd_coupon_row`改成`dwd_item_capture`上的指纹、`props_json`、`promos_json`列或删除。26个对象变19个。
+- 同步改了`collector/warehouse.sql`、新增一次性迁移`collector/warehouse-migrate-20261204.sql`、`docs/warehouse-grain-check.sql`、数据模型第10节开头的说明、project-map决定表和待办。
+- 验证：`tests/test_warehouse.py`改写后17项通过（新增变化事件8项），连同复盘、入库共50项通过。服务器临时目录用251条真实记录试拆不写库，变化事件739条、主键不重复；RDS上建临时库跑新建表语句，19个对象建成、视图可查后删掉临时库。
+- 云数据库：服务器`warehouse.py`、`warehouse.sql`备份为`.bak-20261204`后覆盖（同时带上了12-02巡检里还没部署的增量入库改动），删掉12-01版派生表和视图（ODS不动），init建新表，全量load，check逐轮对账一致（51轮、251条）。粒度核对8张派生表视图行数都等于粒度键数。新旧变化提醒对比：改价151、换图209、规格新增20、规格下架22完全一致；新优惠123→120、优惠结束137→133，是横幅标题去重造成的；新增换主图57、横幅结束时间22、参数变化5。回退办法：用备份的两个文件init加load。
+- 没做：网页和Excel仍读服务器文件；`web.py`的`changes_between`、`recap.py`的变化比较要等切MySQL时删掉，切之前要用户确认redesign文档第8节三处显示变化。本次改动没有提交git。

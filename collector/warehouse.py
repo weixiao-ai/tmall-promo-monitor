@@ -1,6 +1,7 @@
 """把服务器上的采集文件写进阿里云MySQL，分层见docs/data-model-draft-20261113.md第10节。
 
 两步：files→ODS（原样追加，已有的不动），ODS→DIM、DWD（按ODS重算，同一条采集记录先删后插）。
+变化事件dwd_change_event按watch_id整段重算，比较规则只在这里实现，见docs/warehouse-redesign-20261204.md第5节。
 活动、商品登记表、代表规格、审核结果仍以results/state和watchlist.csv为准，每次整份同步到DIM。
 
 用法（在/opt/tmall-promo-monitor/feasibility下，先载入cookie-key.env）：
@@ -16,13 +17,15 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from collector.collect_once import strip_countdown
-from collector.web import parser_version
+from collector.web import offers_of, parser_version
 
 BJ = timezone(timedelta(hours=8))
 SLOTS = ((0, 30), (12, 0), (20, 30))
 SLOT_SPAN = 90  # 定时轮次从整点开始最多跑这么多分钟，超出算手动
-CAPTURE_TABLES = ('dwd_item_capture', 'dwd_sku_price', 'dwd_promo', 'dwd_coupon_row', 'dwd_image_occurrence',
-                  'dwd_image_set', 'dwd_product_prop')
+CAPTURE_TABLES = ('dwd_item_capture', 'dwd_sku_price', 'dwd_promo', 'dwd_image_occurrence')
+FINGERPRINTS = {'gallery': 'gallery_fingerprint', 'sku': 'sku_image_fingerprint', 'detail': 'detail_fingerprint',
+                'banner': 'banner_fingerprint'}
+OK_STATUS = ('complete', 'partial')
 
 
 def utc_dt(iso):
@@ -53,8 +56,8 @@ def capture_rows(rec, agent):
     bj_date, slot = slot_of(rec['run_id'])
     obs = rec.get('observation')
     seen = utc_dt(rec.get('observed_at'))
-    cap = {**key, 'product_id': pid, 'shop_id': None, 'status': rec['status'], 'agent': agent,
-           'observed_at': seen, 'bj_date': bj_date, 'slot': slot,
+    when = {'observed_at': seen, 'bj_date': bj_date, 'slot': slot}
+    cap = {**key, 'product_id': pid, 'shop_id': None, 'status': rec['status'], 'agent': agent, **when,
            'screenshot_path': (rec.get('screenshot') or {}).get('path')}
     out = {t: [] for t in CAPTURE_TABLES}
     out['dim_shop'], out['dim_product'], out['dim_sku'], out['dim_image'] = [], [], [], []
@@ -68,7 +71,10 @@ def capture_rows(rec, agent):
                rank_name=rank.get('rankName'), rank_type=rank.get('rankTypeName'), rank_number=rank.get('rankNumber'),
                belt_start=belt.get('start'), belt_end=belt.get('end'),
                detail_image_total=obs.get('detail_image_total'),
-               dom_check_match=(obs.get('dom_check') or {}).get('match'), parser_version=parser_version(obs))
+               dom_check_match=(obs.get('dom_check') or {}).get('match'), parser_version=parser_version(obs),
+               # 页面这次没下发参数信息时为空，比较时跳过这次
+               props_json=json.dumps(obs['props'], ensure_ascii=False) if 'props' in obs else None,
+               promos_json=json.dumps(offers_of(obs['promos']), ensure_ascii=False))
     if shop.get('shopId'):
         out['dim_shop'].append({'shop_id': shop['shopId'], 'seller_id': shop.get('sellerId'),
                                 'shop_name': shop.get('shopName'), 'seller_type': shop.get('sellerType'),
@@ -76,9 +82,12 @@ def capture_rows(rec, agent):
     out['dim_product'].append({'product_id': pid, 'shop_id': shop.get('shopId'), 'title': item.get('title'),
                                'first_seen_at': seen, 'last_seen_at': seen})
     for s in obs['skus']:
-        out['dwd_sku_price'].append({**key, 'sku_id': s['sku_id'], 'product_id': pid, 'sku_name': s['name'],
+        out['dwd_sku_price'].append({**key, 'sku_id': s['sku_id'], 'product_id': pid, **when, 'sku_name': s['name'],
                                      **price_cols('price', s['price']), **price_cols('sub_price', s['sub_price']),
-                                     'stock_text': s['stock_text'], 'buy_limit': s['limit']})
+                                     'stock_text': s['stock_text'], 'buy_limit': s['limit'],
+                                     # 某一轮这个规格整个没采到价格，是没采到，不算改价
+                                     'has_price': (s['price'] or {}).get('fen') is not None
+                                                  or (s['sub_price'] or {}).get('fen') is not None})
         out['dim_sku'].append({'sku_id': s['sku_id'], 'product_id': pid, 'sku_name': s['name'],
                                'prop_path': s['prop_path'], 'first_seen_at': seen, 'last_seen_at': seen})
     for i, p in enumerate(obs['promos'], 1):
@@ -87,10 +96,6 @@ def capture_rows(rec, agent):
                                  'raw_text': p['text'], 'sku_scope': p['sku_scope'], 'state': p['state'],
                                  'included_in_price': p['included_in_displayed_price'],
                                  'account_specific': p.get('account_specific')})
-    for r in obs.get('page_coupon_rows') or []:
-        for i, text in enumerate(r['items'], 1):
-            out['dwd_coupon_row'].append({**key, 'row_label': r['label'], 'seq': i, 'product_id': pid,
-                                          'item_text': text})
     roles = {}
     for i, im in enumerate(obs['images'], 1):
         ok = im['status'] == 'ok'
@@ -103,14 +108,81 @@ def capture_rows(rec, agent):
             out['dim_image'].append({'sha256': im['sha256'], 'server_path': im['server_relative_path'],
                                      'byte_size': im['byte_size'], 'width': im['width'], 'height': im['height'],
                                      'format': im['format'], 'first_seen_at': seen})
-    for role, shas in roles.items():
-        if None in shas:
-            continue  # 有图没下载成功，不能判断这组图变没变
-        out['dwd_image_set'].append({**key, 'role': role, 'product_id': pid, 'image_count': len(shas),
-                                     'fingerprint': hashlib.sha256(','.join(shas).encode()).hexdigest()})
-    for i, p in enumerate(obs.get('props') or [], 1):
-        out['dwd_product_prop'].append({**key, 'seq': i, 'product_id': pid, 'prop_name': p['title'],
-                                        'prop_value': p['value']})
+    for role, col in FINGERPRINTS.items():
+        shas = roles.get(role)
+        # 有图没下载成功，不能判断这组图变没变
+        cap[col] = hashlib.sha256(','.join(shas).encode()).hexdigest() if shas and None not in shas else None
+    gallery = sorted((im for im in obs['images'] if im['role'] == 'gallery'), key=lambda im: im['position'])
+    cap['cover_sha256'] = gallery[0].get('sha256') if gallery and gallery[0]['status'] == 'ok' else None
+    return out
+
+
+def price_text(s):
+    return ' '.join(f"{s[f'{k}_label'] or ''}{s[f'{k}_fen'] / 100:g}" for k in ('price', 'sub_price')
+                    if s[f'{k}_fen'] is not None)
+
+
+def change_rows(caps):
+    """同一个watch_id的全部capture_rows结果→变化事件。只比相邻两次成功采集；
+    图片、首图、参数某次没拿到时，跟最近一次拿到的比。"""
+    ok = sorted((c for c in caps if c['dwd_item_capture'][0]['status'] in OK_STATUS),
+                key=lambda c: c['dwd_item_capture'][0]['observed_at'])
+    out = []
+    known = {}  # 最近一次拿到的首图、各角色指纹、参数
+    for i, c in enumerate(ok):
+        cur, skus = c['dwd_item_capture'][0], {s['sku_id']: s for s in c['dwd_sku_price']}
+        if i:
+            prev, old = ok[i - 1]['dwd_item_capture'][0], {s['sku_id']: s for s in ok[i - 1]['dwd_sku_price']}
+
+            def add(kind, subject, before, after, diff=None, display=None):
+                out.append({'run_id': cur['run_id'], 'watch_id': cur['watch_id'], 'change_type': kind,
+                            'subject': subject, 'product_id': cur['product_id'], 'observed_at': cur['observed_at'],
+                            'bj_date': cur['bj_date'], 'slot': cur['slot'], 'prev_run_id': prev['run_id'],
+                            'prev_observed_at': prev['observed_at'], 'before_value': before, 'after_value': after,
+                            'diff_fen': diff, 'display_changed': display})
+
+            for sid, s in skus.items():
+                o = old.get(sid)
+                if not o:
+                    add('规格新增', sid, None, s['sku_name'])
+                elif o['has_price'] and s['has_price'] and any(
+                        o[k] != s[k] for k in ('price_label', 'price_fen', 'sub_price_label', 'sub_price_fen')):
+                    both_sub = o['sub_price_fen'] is not None and s['sub_price_fen'] is not None
+                    if both_sub and o['sub_price_fen'] != s['sub_price_fen']:
+                        diff = s['sub_price_fen'] - o['sub_price_fen']
+                    elif o['price_fen'] is not None and s['price_fen'] is not None:
+                        diff = s['price_fen'] - o['price_fen']
+                    else:
+                        diff = None
+                    add('改价', sid, price_text(o), price_text(s), diff, both_sub and (
+                        o['sub_price_fen'] != s['sub_price_fen'] or o['sub_price_label'] != s['sub_price_label']))
+            if i >= 2:  # 决定D14：连续两次成功采集都没出现才算下架
+                for s in ok[i - 2]['dwd_sku_price']:
+                    if s['sku_id'] not in old and s['sku_id'] not in skus:
+                        add('规格下架', s['sku_id'], s['sku_name'], None)
+            if prev['parser_version'] == cur['parser_version']:  # 识别规则不同（旧版会漏），优惠增减不可比
+                a, b = ([x['label'] for x in json.loads(r['promos_json'])] for r in (prev, cur))
+                for t in b:
+                    if t not in a:
+                        add('新优惠', t, None, t)
+                for t in a:
+                    if t not in b:
+                        add('优惠结束', t, t, None)
+            if known.get('cover') and cur['cover_sha256'] and known['cover'] != cur['cover_sha256']:
+                add('换主图', 'cover', known['cover'], cur['cover_sha256'])
+            for role, col in FINGERPRINTS.items():
+                if known.get(col) and cur[col] and known[col] != cur[col]:
+                    add('换图', role, known[col], cur[col])
+            if known.get('props') is not None and cur['props_json'] is not None:
+                pa, pb = ({x['title']: x['value'] for x in json.loads(p)} for p in (known['props'], cur['props_json']))
+                for t in [*pb, *(t for t in pa if t not in pb)]:
+                    if pa.get(t) != pb.get(t):
+                        add('参数变化', t, pa.get(t), pb.get(t))
+            if prev['belt_end'] != cur['belt_end']:
+                add('横幅结束时间', 'belt_end', prev['belt_end'], cur['belt_end'])
+        for k, col in (('cover', 'cover_sha256'), *((c_, c_) for c_ in FINGERPRINTS.values()), ('props', 'props_json')):
+            if cur[col] is not None:
+                known[k] = cur[col]
     return out
 
 
@@ -205,7 +277,7 @@ def load_files(conn, results, run_id=None):
     """files→ODS。返回这次涉及的（批次，watch_id）。"""
     full = Path(results) / 'full'
     runs = [full / run_id] if run_id else sorted(p for p in full.iterdir() if p.is_dir())
-    keys = []
+    keys, run_shas = [], set()
     with conn.cursor() as cur:
         for d in runs:
             b = read_json(d / 'batch.json')
@@ -216,7 +288,8 @@ def load_files(conn, results, run_id=None):
                     'stopped': b.get('stopped'), 'stopped_at': b.get('stopped_at'),
                     'raw_json': json.dumps(b, ensure_ascii=False)}], 'INSERT IGNORE')
             for f in sorted(d.glob('*/observation.json')):
-                r = json.loads(f.read_text())
+                raw = f.read_text()
+                r = json.loads(raw)
                 comp = f.parent / 'components.json'
                 insert(cur, 'ods_item_capture', [{
                     'run_id': r['run_id'], 'watch_id': r['watch_id'], 'product_id': r['product_id'],
@@ -225,27 +298,39 @@ def load_files(conn, results, run_id=None):
                     'ended_at': utc_dt(r.get('ended_at')), 'page_seconds': r.get('page_seconds'),
                     'image_seconds': r.get('image_seconds'), 'images_failed': r.get('images_failed'),
                     'screenshot_path': (r.get('screenshot') or {}).get('path'), 'verify_note': r.get('verify_note'),
-                    'record_json': f.read_text(), 'components_json': comp.read_text() if comp.exists() else None}],
+                    'record_json': raw, 'components_json': comp.read_text() if comp.exists() else None}],
                     'INSERT IGNORE')
                 keys.append((r['run_id'], r['watch_id']))
-        for f in sorted((Path(results) / 'rankings').glob('*/*.json')):
-            r = json.loads(f.read_text())
+                for im in (r.get('observation') or {}).get('images') or []:
+                    if im.get('status') == 'ok' and im.get('sha256'):
+                        run_shas.add(im['sha256'])
+        rank_glob = f'{slot_of(run_id)[0].isoformat()}/*.json' if run_id else '*/*.json'
+        for f in sorted((Path(results) / 'rankings').glob(rank_glob)):
+            raw = f.read_text()
+            r = json.loads(raw)
             insert(cur, 'ods_shop_ranking', [{'rank_day': f.parent.name, 'key_hash': f.stem, 'shop_key': r['key'],
                                               'status': r['status'], 'read_at': utc_dt(r.get('read_at')),
-                                              'raw_json': f.read_text()}], 'INSERT IGNORE')
+                                              'raw_json': raw}], 'INSERT IGNORE')
+        loaded_vision = set()
+        if run_id:
+            cur.execute('SELECT DISTINCT sha256 FROM ods_image_recognition')
+            loaded_vision = {row[0] for row in cur.fetchall()}
         for f in sorted((Path(results) / 'vision').glob('*.json')):
-            v = json.loads(f.read_text())
+            if run_id and f.stem in loaded_vision and f.stem not in run_shas:
+                continue
+            raw = f.read_text()
+            v = json.loads(raw)
             insert(cur, 'ods_image_recognition', [{
                 'sha256': v['sha256'], 'model': v['model'], 'prompt_sha256': v['prompt_sha256'],
                 'status': v.get('status'), 'started_at': utc_dt(v.get('started_at')),
                 'finished_at': utc_dt(v.get('finished_at')), 'returned_model': v.get('returned_model'),
-                'cost_cny': v.get('standard_cost_cny'), 'raw_json': f.read_text()}], 'INSERT IGNORE')
+                'cost_cny': v.get('standard_cost_cny'), 'raw_json': raw}], 'INSERT IGNORE')
     conn.commit()
     return keys
 
 
 def rebuild(conn, keys):
-    """ODS→DIM、DWD，逐条采集记录一个事务。"""
+    """ODS→DIM、DWD，逐条采集记录一个事务；再按watch_id重算变化事件。"""
     with conn.cursor() as cur:
         cur.execute('SELECT run_id, agent FROM ods_crawl_batch')
         agents = dict(cur.fetchall())
@@ -259,6 +344,13 @@ def rebuild(conn, keys):
                 insert(cur, t, rows[t])
             upsert_dims(cur, rows)
         conn.commit()
+    for watch_id in sorted({w for _, w in keys}):
+        with conn.cursor() as cur:
+            cur.execute('SELECT record_json FROM ods_item_capture WHERE watch_id=%s', (watch_id,))
+            events = change_rows([capture_rows(json.loads(r[0]), None) for r in cur.fetchall()])
+            cur.execute('DELETE FROM dwd_change_event WHERE watch_id=%s', (watch_id,))
+            insert(cur, 'dwd_change_event', events)
+        conn.commit()
 
 
 def sync_state(conn, results, watchlist):
@@ -270,7 +362,7 @@ def sync_state(conn, results, watchlist):
     with conn.cursor() as cur:
         cur.execute('SELECT sha256, raw_json FROM ods_image_recognition ORDER BY finished_at')
         vision = {sha: json.loads(raw) for sha, raw in cur.fetchall()}  # 同一张图识别过多次时用最后一次
-        rows['dwd_image_mechanism'] = mechanism_rows(vision, read_json(state / 'reviews.json', {}))
+        rows['dim_image_mechanism'] = mechanism_rows(vision, read_json(state / 'reviews.json', {}))
         for t, r in rows.items():
             cur.execute(f'DELETE FROM {t}')
             insert(cur, t, r)
