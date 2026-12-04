@@ -14,7 +14,7 @@
 | 11-13 | 优惠前不叫原价，预计券后价不当成交价，享正装量不写成赠送正装；价格照抄页面标签 |
 | 11-13 | 每次采集追加快照，图片按内容哈希存原图，导出用当时的图 |
 | 11-13 | 首页是活动复盘 |
-| 11-13 | 数据按ODS到ADS分层写进阿里云MySQL（数据模型草案D5、D7、D27）。12-02落地：库`tmall_promo_monitor`，表设计见数据模型草案第10节；服务器文件继续保留作原始备份，网页和Excel暂时还读文件 |
+| 11-13 | 数据按ODS到ADS分层写进阿里云MySQL（数据模型草案D5、D7、D27）。12-02落地：库`tmall_promo_monitor`，表设计见数据模型草案第10节；服务器文件继续保留作原始备份。12-04起网页和Excel的采集结果、变化记录、复盘都从库里读 |
 | 11-14 | 采集用Chrome扩展，在用户正常打开的Chrome里、用本人扫码的登录；遇到登录页或可见滑块就停，由本人处理；不做规避检测的事（隐藏自动化标记、指纹、代理、自动过验证） |
 | 11-20 | 不在服务器上开淘宝（机房IP会被识别）；常驻采集机以后是家里的Windows电脑，现在是Mac |
 | 11-20 | 数据只取页面自己发出的请求的返回和随页面下发的原始数据，不读页面上显示的文字（登录、滑块判断和首屏截图除外）；不脱离浏览器直接调淘宝接口 |
@@ -22,7 +22,7 @@
 | 11-20 | 采集由监测活动调度：活动前7天每天1轮，活动期每天3轮（0:30、12:00、20:30），没有活动不采 |
 | 11-20 | 品牌只是活动上的标签，品牌分权限、成员分品牌查看先不做 |
 | 11-20 | 分工：采集代码、服务器、网页由Claude直接做；只有用户点名的工单交给Codex |
-| 12-04 | MySQL分层精简（`docs/warehouse-redesign-20261204.md`）：去掉没人用的DWS和工具视图；和上一次采集比的规则只在`collector/warehouse.py`实现一份，结果存`dwd_change_event`，网页切MySQL后变化记录和复盘都读它；复盘继续由`recap.py`算，不在SQL里重写；`dim_watch_item`不并进`dim_product` |
+| 12-04 | MySQL分层精简（`docs/warehouse-redesign-20261204.md`）：去掉没人用的DWS和工具视图；和上一次采集比的规则只在`collector/warehouse.py`实现一份，结果存`dwd_change_event`，网页切MySQL后变化记录和复盘都读它；复盘继续由`recap.py`算，不在SQL里重写；`dim_watch_item`不并进`dim_product`。用户确认三处显示口径：规格连续两次没看到才报下架（D14），复盘的主图更换次数只算第一张，优惠增减按页面展示口径 |
 | 12-01 | 详情页参数信息（功效、备案号等）取首屏数据里的`componentsVO.extensionInfoVO`中`BASE_PROPS`那组，不读图片；按参数名逐项比较变化 |
 | 11-20 | 代码写法：同一件事只查一次，不给自己人手动操作的功能做防护，注释只写看不出来的原因，测试花在有业务风险的地方 |
 
@@ -34,6 +34,7 @@
 4. 一轮结束`POST /api/ingest/finish`，服务器跑`collector/after-upload.sh`：识别主图、没采全发飞书（`collector/notify.py`）。
 5. 网页首页复盘按活动汇总：`collector/recap.py`，只算这个活动的商品。
 6. 同一个`after-upload.sh`在识图之后跑`python -m collector.warehouse load --run-id <批次>`，把这一轮写进阿里云MySQL（`collector/warehouse.py`、`collector/warehouse.sql`）。对账`python -m collector.warehouse check`，粒度核对和查数SQL在`docs/warehouse-grain-check.sql`。数据库密码加密存在服务器`mysql.enc`，用户运行`collector/set-db.sh`保存。
+7. 网页后台`collector/web.py`的`load_db`从MySQL读成功的采集、规格价格（按页面顺序`seq`）、图片和`ads_change_alert`，复盘`collector/recap.py`的变化统计用这些变化事件。所以一轮传完要等识图和入库跑完，网页上才看得到；采集记录页的进度仍读`results/full/<批次>/batch.json`，是实时的。网页服务靠`EnvironmentFile`载入解密密钥（`collector/tmall-monitor-web.service`）。
 
 签名密钥、飞书地址只在服务器和本机`extension/config.local.js`，不进仓库和聊天。
 
@@ -45,7 +46,6 @@
 
 ## 还没做完
 
-- 网页复盘和Excel改从MySQL读：库里数据和文件核对一致后再切。切的时候删掉`web.py`的`changes_between`和`recap.py`里的变化比较，改读`dwd_change_event`；规格消失按D14、主图更换按首图、优惠按页面展示口径这三处显示变化，切之前要用户确认（见redesign文档第8节）。
 - 规格价格整格为空：12-02入库时发现，同一规格在相邻两轮之间价格时有时无（547次），不只12-01那两轮。原因没查，变化提醒已不把它算改价。
 - 优惠行改读`componentsVO`：等`components.json`攒够数据，和页面上读到的两行逐个对比11个商品，全对上再换（工单03第二轮复查）。
 - 建双12活动：等用户给日期和要锁定的护肤品竞品店铺。

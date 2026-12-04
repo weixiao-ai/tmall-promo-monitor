@@ -467,3 +467,16 @@
 - 踩坑：第一次覆盖时把文件列表放在zsh变量里，zsh不按空格拆分，`after-upload.sh`被清成空文件，后续步骤没执行。约1分钟内发现，改用数组重新写入并核对；那段时间没有上传，没有影响。以后本机循环多个文件用数组。
 - 验证：首页200，`/api/state`正常（11个商品、50轮、2个活动），复盘Excel和明细Excel都能下载，不带签名访问上传接口返回403，后台日志无报错。
 - `bash tools/release-extension.sh`发布扩展0.2.2（提交55c2942，之前是0.2.1、21c3828），等用户在`chrome://extensions`刷新。
+
+## 2026-12-04 网页和Excel改读MySQL（Claude）
+
+- 用户确认redesign文档第8节三项都按推荐：规格连续两次没看到才报下架，复盘主图更换次数只算第一张，优惠按页面展示口径。
+- `collector/web.py`：新增`load_db`，从`dwd_item_capture`、`dwd_sku_price`、`dwd_image_occurrence`和`ads_change_alert`读；`build_state`改用这些数据，变化记录页的行由`change_row`从变化事件转出来（换图只写角色，换主图前后是图片哈希）。删掉`load_observations`、`images_of`、`changes_between`；`offers_of`、`real_promos`、`parser_version`只剩入库在用，挪进`collector/warehouse.py`。采集记录页仍读`batch.json`，进度是实时的。
+- `collector/recap.py`：变化统计改成`events_of`，读入库算好的变化事件，不再自己比较相邻两次采集。
+- `dwd_sku_price`加`seq`列保存页面上的规格顺序（主键只有规格编号，不加的话顺序会乱）。`demo/app_template.html`：变化记录页的换主图显示前后两张缩略图。`docs/user-guide.md`补了变化口径和数据出现的时间。
+- 网页服务原来没有解密密钥，连不上库：`collector/tmall-monitor-web.service`加`EnvironmentFile=/root/.config/tmall-feasibility/cookie-key.env`。
+- 测试：复盘测试改成喂变化事件（新增代表规格改价取价、只改优惠前不算两项），`tests/test_ingest.py`里测`changes_between`的两组移到`tests/test_warehouse.py`（红包剩余时间不算变化、参数只换顺序不算变化），相关68项通过。
+- 部署：服务器文件和`55c2942`一致，备份`.bak-20261204b`（网页`index.html.bak-20261204b`，旧服务配置在`/root/verify-1204/`）。在`after-upload.sh`同一把锁里给`dwd_sku_price`加`seq`列、换上新`warehouse.py`、全量重算23秒，51轮251条对账一致，变化事件各类条数和上午一致。
+- 切换前后对比（服务器`/root/verify-1204/`，旧代码读文件、新代码读库各算一份）：11个商品的标题、店铺、规格顺序、每个规格每次的价格优惠库存、轮播图历史、截图、参数、50轮采集记录完全一致；两个活动的复盘逐商品一致。差异两处：11-13最早那次单商品试采（`20261113T115021Z`，目录格式不同）不在库里，w008少一条最早的记录；全部数据范围的复盘里w009和526498885740在11-13多出几条变化，原因是旧复盘只跟着最新一次还在的规格走，商家后来换了规格编号，旧的就漏比了，新的按每两次相邻采集比，更准。变化记录从570条变713条，主要是多了四种角色的换图和换主图，改价从按价格标签分行变成每个规格一行。
+- 验证：首页200，`/api/state`约1.8秒，复盘Excel和明细Excel能下载，不带签名访问上传接口403，变化记录页换主图缩略图正常显示。12-01到12-03有9个商品同时换主图，查了前后两张图的文件编号和大小都不同，是商家双12预热换图，不是取图规则变了。
+- 本次改动没有提交git。

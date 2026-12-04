@@ -1,8 +1,8 @@
 """工作台后台：把服务器上的采集结果交给网页，并接收网页上添加、暂停商品的操作。
 
 只用Python标准库（导出Excel另需openpyxl、Pillow）。监听127.0.0.1，由nginx把/monitor/api/转发过来。
-数据都是文件：
-- 采集结果 results/full/<批次>/<watch_id>/observation.json（collect_once.py写）
+采集结果和变化记录从阿里云MySQL读（collector/warehouse.py入库，库结构见collector/warehouse.sql）。其余是文件：
+- 一轮采集的进度和结果 results/full/<批次>/batch.json（扩展上传时由collector/ingest.py写）
 - 原图 results/images/<哈希前2位>/<哈希>.<格式>
 - 监测清单 data/feasibility/watchlist.csv（这里追加，collect_once.py读）
 - 暂停名单 results/state/paused.json
@@ -25,7 +25,6 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 from collector import ingest, schedule
-from collector.collect_once import strip_countdown
 from collector.notify import REASON
 from collector.recap import recap
 from collector.run import read_watchlist
@@ -179,24 +178,58 @@ def yuan(fen):
     return None if fen is None else fen / 100
 
 
-def load_observations():
-    """All successful observations, oldest first. Two layouts: <batch>/<wid>/ and the first single run."""
-    out = []
-    for f in list(FULL.glob('*/w*/observation.json')) + list(FULL.glob('*/observation.json')):
-        try:
-            r = json.loads(f.read_text())
-        except (OSError, ValueError):
-            continue
-        if r.get('status') in ('complete', 'partial') and r.get('observation'):
-            r['_batch'] = f.relative_to(FULL).parts[0]
-            out.append(r)
-    out.sort(key=lambda r: r.get('observed_at') or r['started_at'])
-    return out
+def utc_iso(dt):
+    return dt.replace(tzinfo=timezone.utc).isoformat() if dt else None
 
 
-def images_of(obs, role):
-    return [i['sha256'] for i in sorted(obs['images'], key=lambda i: i['position'])
-            if i['role'] == role and i.get('status') == 'ok']
+def load_db():
+    """成功的采集、规格价格、图片、变化事件，从阿里云MySQL读（collector/warehouse.py入库）。
+    变化在入库时算好，比较规则只在那里有一份。一轮传完要等识图和入库跑完，网页上才看得到。"""
+    from pymysql.cursors import DictCursor
+
+    from collector.dbconf import connect
+    conn = connect()
+    try:
+        with conn.cursor(DictCursor) as cur:
+            cur.execute("SELECT c.run_id, c.watch_id, c.status, c.observed_at, c.title, sh.shop_id, sh.shop_name, "
+                        "c.parser_version, c.props_json, c.promos_json, c.screenshot_path, c.belt_end "
+                        "FROM dwd_item_capture c LEFT JOIN dim_product p ON p.product_id = c.product_id "
+                        "LEFT JOIN dim_shop sh ON sh.shop_id = COALESCE(c.shop_id, p.shop_id) "
+                        "WHERE c.status IN ('complete', 'partial') ORDER BY c.observed_at")
+            caps = cur.fetchall()
+            cur.execute('SELECT run_id, watch_id, sku_id, sku_name, price_label, price_fen, sub_price_label, sub_price_fen, '
+                        'stock_text FROM dwd_sku_price ORDER BY run_id, watch_id, seq')
+            skus = cur.fetchall()
+            cur.execute('SELECT run_id, watch_id, role, sku_id, sha256, status FROM dwd_image_occurrence '
+                        'ORDER BY run_id, watch_id, position, seq')
+            images = cur.fetchall()
+            cur.execute('SELECT * FROM ads_change_alert ORDER BY observed_at')
+            alerts = cur.fetchall()
+    finally:
+        conn.close()
+    return caps, skus, images, alerts
+
+
+ROLE_NAMES = {'gallery': '轮播图', 'sku': '规格图', 'detail': '详情图', 'banner': '活动横幅'}
+
+
+def change_row(e):
+    """ads_change_alert的一行变成变化记录页的一行。"""
+    kind, subject, before, after = e['change_type'], e['subject'], e['before_value'], e['after_value']
+    sku = '商品'
+    if kind in ('改价', '规格新增', '规格下架'):
+        sku = e['sku_name'] or subject
+    elif kind in ('新优惠', '优惠结束'):
+        sku = '全部规格'
+    elif kind == '换图':
+        kind, before, after = f'换图：{ROLE_NAMES.get(subject, subject)}', None, None  # 前后值是图片指纹，只用来比较
+    elif kind == '参数变化':
+        kind, sku = f'参数变了：{subject}', '商品参数'
+    elif kind == '横幅结束时间':
+        before, after = (beijing(x) if x else '没有横幅' for x in (before, after))
+    return {'sku': sku, 'kind': kind, 'before': before or '—', 'after': after or '—',
+            'diff': None if e['diff_fen'] is None else e['diff_fen'] / 100,
+            'product': e['product_id'], 'from': utc_iso(e['prev_observed_at']), 'to': utc_iso(e['observed_at'])}
 
 
 SIZE_RE = re.compile(r'^(\d{2}(\.5)?|\d{2,3}码|[2-5]?X{0,3}[SML]|XX?XL|均码|F)$', re.I)
@@ -239,102 +272,32 @@ def collapse_changes(rows):
     return out
 
 
-def real_promos(promos):
-    """把「17元红包21:38」这类带剩余时间的条目当成「17元红包」（11-20修复前入库的数据里还有），剩余时间每次都变，会被当成优惠增减。"""
-    out = {}
-    for p in promos:
-        text = strip_countdown(p['text'])
-        out.setdefault(text, {**p, 'text': text})
-    return list(out.values())
-
-
-def offers_of(promos):
-    """页面优惠展示：横幅里的标题已经出现在页面优惠行里就不重复；活动行（如送淘金币）记为可参加。"""
-    promos = real_promos(promos)
-    texts = [p['text'] for p in promos]
-    out = []
-    for p in promos:
-        if p.get('source_type') == 'PROMOTION_BANNER' and any(p['text'] in t and t != p['text'] for t in texts):
-            continue
-        state = p['state']
-        if state == 'unknown' and p.get('group_title') == '活动':
-            state = 'available'
-        out.append({'label': p['text'], 'state': state,
-                    'evidence': p['text'] + ('（新客专享，看账号）' if p.get('account_specific') else '')})
-    return out
-
-
-def parser_version(obs):
-    # 20:34那次已用新规则但还没写版本号，按新规则才有的account_specific字段认
-    if 'page_coupon_rows' in obs:
-        return 3  # 3：以页面上已享受、可再享两行为准
-    if obs.get('parser_version'):
-        return obs['parser_version']
-    return 2 if any('account_specific' in p for p in obs.get('promos', [])) else 1
-
-
-def changes_between(prev, cur, names):
-    """Compare two observations of the same watch entry (same link, same account)."""
-    a, b = prev['observation'], cur['observation']
-    out = []
-    pa = {s['sku_id']: s for s in a['skus']}
-    for s in b['skus']:
-        name = names.get(s['sku_id']) or s['sku_id']
-        old = pa.get(s['sku_id'])
-        if not old:
-            out.append({'sku': name, 'kind': '新出现的规格', 'before': '—', 'after': name, 'diff': None})
-            continue
-        # 某一轮这个规格整个没采到价格，是没采到，不算改价（与MySQL的ads_change_alert一致）
-        if ((old.get('price') or {}).get('fen') is None and (old.get('sub_price') or {}).get('fen') is None) or \
-           ((s.get('price') or {}).get('fen') is None and (s.get('sub_price') or {}).get('fen') is None):
-            continue
-        for key in ('sub_price', 'price'):
-            x, y = old.get(key) or {}, s.get(key) or {}
-            if x.get('fen') != y.get('fen') or x.get('label') != y.get('label'):
-                diff = (y['fen'] - x['fen']) / 100 if x.get('fen') is not None and y.get('fen') is not None else None
-                out.append({'sku': name, 'kind': y.get('label') or x.get('label') or key,
-                            'before': f"{x.get('label', '')} {x.get('text', '—')}".strip(),
-                            'after': f"{y.get('label', '')} {y.get('text', '—')}".strip(), 'diff': diff})
-    gone = set(pa) - {s['sku_id'] for s in b['skus']}
-    for sid in gone:
-        out.append({'sku': names.get(sid) or sid, 'kind': '这次没看到的规格', 'before': names.get(sid) or sid, 'after': '—', 'diff': None})
-    # 两次采集用的优惠识别规则不同（旧版会漏），优惠增减不可比，跳过
-    same_parser = parser_version(a) == parser_version(b)
-    ta, tb = ({p['text'] for p in real_promos(a['promos'])}, {p['text'] for p in real_promos(b['promos'])}) if same_parser else (set(), set())
-    for t in sorted(tb - ta):
-        out.append({'sku': '全部规格', 'kind': '新出现的优惠', 'before': '—', 'after': t, 'diff': None})
-    for t in sorted(ta - tb):
-        out.append({'sku': '全部规格', 'kind': '不再显示的优惠', 'before': t, 'after': '—', 'diff': None})
-    ga, gb = images_of(a, 'gallery'), images_of(b, 'gallery')
-    if ga and gb and ga != gb:
-        out.append({'sku': '商品', 'kind': '轮播图换了', 'before': f'{len(ga)}张', 'after': f'{len(gb)}张', 'diff': None})
-    if 'props' in a and 'props' in b:  # 11-20以前的观察和页面没下发参数信息的那次没有props，不比
-        pa_, pb_ = ({x['title']: x['value'] for x in o['props']} for o in (a, b))
-        for t in [*pb_, *(t for t in pa_ if t not in pb_)]:
-            if pa_.get(t) != pb_.get(t):
-                out.append({'sku': '商品参数', 'kind': f'参数变了：{t}', 'before': pa_.get(t, '—'),
-                            'after': pb_.get(t, '—'), 'diff': None})
-    ea, eb = (a.get('campaign_belt') or {}).get('end'), (b.get('campaign_belt') or {}).get('end')
-    if ea != eb:
-        out.append({'sku': '商品', 'kind': '活动横幅结束时间', 'before': beijing(ea) if ea else '没有横幅',
-                    'after': beijing(eb) if eb else '没有横幅', 'diff': None})
-    out = collapse_changes(out)
-    for c in out:
-        c.update({'product': b['item']['item_id'], 'from': prev['observed_at'], 'to': cur['observed_at']})
-    return out
-
-
 def build_state():
     rows = read_watchlist(WATCHLIST)
     paused = paused_ids()
     meta = load_json(META, {})
-    by_wid, obs_by_key = {}, {}
-    for r in load_observations():
-        by_wid.setdefault(r['watch_id'], []).append(r)
-        obs_by_key[(r['_batch'], r['watch_id'])] = r['observation']
+    caps, sku_rows, image_rows, alerts = load_db()
+    hist_of, skus_of, price_of, images_of, alerts_of = {}, {}, {}, {}, {}
+    for c in caps:
+        c['time'] = utc_iso(c['observed_at'])
+        hist_of.setdefault(c['watch_id'], []).append(c)
+    for s in sku_rows:
+        skus_of.setdefault((s['run_id'], s['watch_id']), []).append(s)
+        price_of[(s['run_id'], s['watch_id'], s['sku_id'])] = s
+    for i in image_rows:
+        images_of.setdefault((i['run_id'], i['watch_id']), []).append(i)
+    for e in alerts:
+        alerts_of.setdefault(e['watch_id'], []).append(e)
+
+    def shas(c, role):
+        return [i['sha256'] for i in images_of.get((c['run_id'], c['watch_id']), []) if i['role'] == role and i['status'] == 'ok']
+
+    def shot(c):
+        return f"api/shot/{c['run_id']}/{c['watch_id']}" if c['screenshot_path'] else None
+
     products, changes = [], []
     for row in rows:
-        hist = by_wid.get(row['watch_id'], [])
+        hist = hist_of.get(row['watch_id'], [])
         base = {'id': row['product_id'], 'watch_id': row['watch_id'], 'url': row['source_url'],
                 'status': 'paused' if row['watch_id'] in paused else 'active',
                 'group': (meta.get(row['watch_id']) or {}).get('group') or '',
@@ -343,27 +306,23 @@ def build_state():
             products.append({**base, 'title': None, 'shop': None, 'collected': False, 'skus': [],
                              'galleries': [], 'extras': {}, 'last': None})
             continue
-        latest = hist[-1]['observation']
-        names = {s['sku_id']: s['name'] for s in latest['skus']}
+        latest = hist[-1]
         skus = []
-        for s in latest['skus']:
+        for s in skus_of.get((latest['run_id'], latest['watch_id']), []):
             obs_rows = []
-            for r in hist:
-                o = r['observation']
-                hit = next((x for x in o['skus'] if x['sku_id'] == s['sku_id']), None)
+            for c in hist:
+                hit = price_of.get((c['run_id'], c['watch_id'], s['sku_id']))
                 if not hit:
                     continue
-                belt = o.get('campaign_belt') or {}
-                obs_rows.append({'time': r['observed_at'], 'method': '定时采集' if r['_batch'] else '采集',
-                                 'before': yuan((hit.get('price') or {}).get('fen')),
-                                 'displayed': yuan((hit.get('sub_price') or {}).get('fen')),
-                                 'displayed_label': (hit.get('sub_price') or {}).get('label'),
-                                 'coupon': None, 'stock': hit.get('stock_text'),
-                                 'activity': f"活动到{beijing(belt['end'])[5:]}" if belt.get('end') else None,
-                                 'offers': offers_of(o['promos'])})
-            img = next((i['sha256'] for i in latest['images'] if i['role'] == 'sku' and i.get('sku_id') == s['sku_id']
-                        and i.get('status') == 'ok'), None)
-            skus.append({'id': s['sku_id'], 'name': s['name'] or s['sku_id'], 'image': img, 'image_text': None, 'obs': obs_rows})
+                obs_rows.append({'time': c['time'], 'method': '定时采集', 'before': yuan(hit['price_fen']),
+                                 'displayed': yuan(hit['sub_price_fen']), 'displayed_label': hit['sub_price_label'],
+                                 'coupon': None, 'stock': hit['stock_text'],
+                                 'activity': f"活动到{beijing(c['belt_end'])[5:]}" if c['belt_end'] else None,
+                                 'offers': json.loads(c['promos_json'])})
+            img = next((i['sha256'] for i in images_of.get((latest['run_id'], latest['watch_id']), [])
+                        if i['role'] == 'sku' and i['sku_id'] == s['sku_id'] and i['status'] == 'ok'), None)
+            skus.append({'id': s['sku_id'], 'name': s['sku_name'] or s['sku_id'], 'image': img, 'image_text': None,
+                         'obs': obs_rows})
         # 只差尺码、价格历史完全一样的规格合成一行
         groups = {}
         for sk in skus:
@@ -382,28 +341,30 @@ def build_state():
                 g['name'] = size_label(split_size(g['name'])[0], g['sizes'])
             skus.append(g)
         galleries, last_set = [], None
-        for r in hist:
-            g = images_of(r['observation'], 'gallery')
+        for c in hist:
+            g = shas(c, 'gallery')
             if g and g != last_set:
-                galleries.append({'time': r['observed_at'], 'images': g})
+                galleries.append({'time': c['time'], 'images': g})
                 last_set = g
-        shop = (latest.get('shop') or {}).get('shopName')
-        products.append({**base, 'title': latest['item']['title'], 'shop': shop, 'shop_id': (latest.get('shop') or {}).get('shopId'),
+        evs = alerts_of.get(row['watch_id'], [])
+        products.append({**base, 'title': latest['title'], 'shop': latest['shop_name'], 'shop_id': latest['shop_id'],
                          'collected': True, 'skus': skus,
                          'sku_total': sku_total,
-                         'galleries': galleries, 'last': hist[-1]['observed_at'],
-                         'runs': [{'time': r['observed_at'], 'pv': parser_version(r['observation']),
-                                   'shot': (f"api/shot/{r['_batch']}/{row['watch_id']}"
-                                            if (r.get('screenshot') or {}).get('path') else None)} for r in hist],
-                         'props': next(({'time': r['observed_at'], 'items': r['observation']['props']}
-                                         for r in reversed(hist) if r['observation'].get('props')), None),
-                         'rank': latest.get('rank'), 'sales': latest['item'].get('sales_text'),
-                         'extras': {'banner': images_of(latest, 'banner'), 'detail': images_of(latest, 'detail')},
-                         'screenshot': (f"api/shot/{hist[-1]['_batch']}/{row['watch_id']}"
-                                        if (hist[-1].get('screenshot') or {}).get('path') else None),
-                         'screenshot_time': hist[-1]['observed_at']})
-        for prev, cur in zip(hist, hist[1:]):
-            changes.extend(changes_between(prev, cur, names))
+                         'galleries': galleries, 'last': latest['time'],
+                         'runs': [{'time': c['time'], 'pv': c['parser_version'], 'shot': shot(c)} for c in hist],
+                         'props': next(({'time': c['time'], 'items': json.loads(c['props_json'])}
+                                        for c in reversed(hist) if c['props_json'] and json.loads(c['props_json'])), None),
+                         'extras': {'banner': shas(latest, 'banner'), 'detail': shas(latest, 'detail')},
+                         'screenshot': shot(latest), 'screenshot_time': latest['time'],
+                         # 复盘（collector/recap.py）用的变化事件
+                         'events': [{'time': utc_iso(e['observed_at']), 'from': utc_iso(e['prev_observed_at']),
+                                     'type': e['change_type'], 'subject': e['subject'], 'before': e['before_value'],
+                                     'after': e['after_value'], 'display_changed': e['display_changed']} for e in evs]})
+        by_run = {}
+        for e in evs:
+            by_run.setdefault(e['run_id'], []).append(change_row(e))
+        for rs in by_run.values():
+            changes.extend(collapse_changes(rs))
     changes.sort(key=lambda c: c['to'], reverse=True)
     titles = {p['watch_id']: p['title'] for p in products}
     batches = []
@@ -427,12 +388,8 @@ def build_state():
                     pass
             started, running = datetime.strptime(d.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=timezone.utc).isoformat(), True
         ok = [x for x in ps if x['status'] == 'complete']
-        skus = imgs = 0
-        for x in ok:
-            o = obs_by_key.get((d.name, x['watch_id']))
-            if o:
-                skus += len(o['skus'])
-                imgs += len(o['images'])
+        skus = sum(len(skus_of.get((d.name, x['watch_id']), [])) for x in ok)
+        imgs = sum(len(images_of.get((d.name, x['watch_id']), [])) for x in ok)
         single = len(ps) == 1 and not running
         method = '单独采集' if single else '整轮采集'
         if running:

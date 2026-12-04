@@ -313,7 +313,7 @@ erDiagram
 - 服务器文件继续保留，作为原始备份；每轮上传完成后（`collector/after-upload.sh`）把这一轮写进MySQL，历史48轮一次性补导。
 - ODS只追加：同一条采集记录（批次号＋watch_id）再导一次不新增、不改。
 - DIM按最新一次采集更新当前值；DWD由ODS重新算出，同一条采集记录重导时先删后插，结果一样。
-- 活动、代表规格、审核结果现在仍由网页存在`results/state/*.json`，每次入库时整份同步到对应的DIM表，以文件为准；网页以后改读MySQL时再把写入也搬过来。
+- 活动、代表规格、审核结果现在仍由网页存在`results/state/*.json`，每次入库时整份同步到对应的DIM表，以文件为准；12-04起网页读采集结果和变化记录已改成读MySQL，这些设置的写入仍在文件，以后再搬。
 - 图片文件留在服务器`results/images/`，库里只存SHA-256和服务器路径；OSS以后再接。
 - 不入库：收货地址、账号专属提示（采集时已经不保存）；首屏截图只存路径。
 - 时间统一存UTC，另存北京日期和时段（0:30／12:00／20:30），方便按天按轮查。金额按分存整数。
@@ -344,7 +344,7 @@ erDiagram
 | 表 | 粒度 | 字段 |
 |---|---|---|
 | dwd_item_capture | 一次商品采集 | run_id、watch_id、product_id、shop_id、status、agent、observed_at、bj_date、slot、title、sales_text、price_label、price_fen、extra_price_label、extra_price_fen、price_qualifier、rank_name、rank_number、belt_start、belt_end、detail_image_total、dom_check_match、parser_version |
-| dwd_sku_price | 一次采集×一个规格 | run_id、watch_id、sku_id、sku_name、price_label、price_fen、sub_price_label、sub_price_fen（价格标签照抄页面，如优惠前、平台加补后）、stock_text、buy_limit |
+| dwd_sku_price | 一次采集×一个规格 | run_id、watch_id、sku_id、seq（页面上的规格顺序）、sku_name、price_label、price_fen、sub_price_label、sub_price_fen（价格标签照抄页面，如优惠前、平台加补后）、stock_text、buy_limit |
 | dwd_promo | 一次采集×一条优惠 | run_id、watch_id、seq、source_type、group_title、promo_text（去掉末尾剩余时间）、raw_text（原文）、sku_scope、state、included_in_price（是／否／未知）、account_specific |
 | dwd_coupon_row | 一次采集×优惠行的一项 | run_id、watch_id、row_label（已享受／可再享）、seq、item_text |
 | dwd_image_occurrence | 一次采集×一张图 | run_id、watch_id、seq（这次采集里的先后）、role（主图／规格图／详情图／活动横幅）、position、sku_id、sha256、source_url、status、downloaded_at。规格图每个规格都从1排，所以主键用seq |

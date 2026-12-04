@@ -508,10 +508,11 @@ const head = (t, p, right='') => `<div class="page-head fade"><div><h1>${t}</h1>
 function changeTable(rows, compact){
   if (!rows.length) return '<div class="empty">没有符合条件的变化</div>';
   return `<div class="tbl-wrap"><table><thead><tr><th>规格</th><th>变化项</th><th class="r">之前</th><th class="r">之后</th><th class="r">差额（元）</th>${compact?'':'<th>时间</th>'}</tr></thead><tbody>${
-    rows.map(c => `<tr class="click" data-go="#/products/${c.product}"><td>${esc(c.sku)}</td><td>${esc(c.kind)}</td>
-      <td class="r ${c.diff!=null?'num':''}">${esc(c.before)}</td><td class="r ${c.diff!=null?'num':''}">${esc(c.after)}</td>
+    rows.map(c => { const v = x => c.kind==='换主图' && x!=='—' ? `<img class="thumb" style="width:36px;height:36px;cursor:zoom-in" src="${IMG[x]}" data-zoom="${x}" alt="主图">` : esc(x);
+      return `<tr class="click" data-go="#/products/${c.product}"><td>${esc(c.sku)}</td><td>${esc(c.kind)}</td>
+      <td class="r ${c.diff!=null?'num':''}">${v(c.before)}</td><td class="r ${c.diff!=null?'num':''}">${v(c.after)}</td>
       <td class="r">${c.diff==null?'<span class="muted">—</span>':`<span class="delta ${c.diff<0?'down':'up'}">${c.diff>0?'+':''}${yuan(c.diff)}</span>`}</td>
-      ${compact?'':`<td class="num t2">${fmtT(c.from)} → ${fmtT(c.to)}</td>`}</tr>`).join('')}</tbody></table></div>`;
+      ${compact?'':`<td class="num t2">${fmtT(c.from)} → ${fmtT(c.to)}</td>`}</tr>`; }).join('')}</tbody></table></div>`;
 }
 
 function productTable(ps, empty){

@@ -1,6 +1,6 @@
 """复盘汇总：把每个商品的多次采集压成活动总览、按天日历、变动记录。
 
-只做计算不读文件。输入是网页后台state里的商品结构（collector/web.py的build_state），
+只做计算不读文件。输入是网页后台state里的商品结构（collector/web.py的build_state），变化事件来自MySQL的dwd_change_event，
 网页首页和复盘Excel共用这一份结果。日期一律按北京时间算。
 """
 from datetime import date, datetime, timedelta, timezone
@@ -40,6 +40,34 @@ def runs_of(p):
     return out
 
 
+def events_of(p, sku, runs):
+    """每次采集比上一次的变化，按时间合成一条。变化在入库时已算好（collector/warehouse.py的change_rows），
+    这里只挑复盘看的几类：代表规格显示价变了、另有几个规格显示价变了、页面优惠增减、换主图。"""
+    shots = {r['time']: r['shot'] for r in runs}
+    price = {o['time']: o for o in sku['obs']}
+    ids = set(sku.get('sku_ids') or [sku['id']])  # 只差尺码合成一行的规格，价格历史一样，算一次
+    out = {}
+    for c in p.get('events') or []:
+        e = out.setdefault(c['time'], {'product': p['id'], 'title': p['title'], 'from': c['from'], 'time': c['time'],
+                                       'shot': shots.get(c['time']), 'price': None, 'others': 0, 'added': [],
+                                       'removed': [], 'cover': None})
+        if c['type'] == '改价' and c['display_changed']:
+            a, b = price.get(c['from']), price.get(c['time'])
+            if c['subject'] not in ids:
+                e['others'] += 1
+            elif a and b and not e['price']:
+                e['price'] = {'label': b.get('displayed_label'), 'before_label': a.get('displayed_label'),
+                              'before': a['displayed'], 'after': b['displayed'],
+                              'diff': round(b['displayed'] - a['displayed'], 2)}
+        elif c['type'] == '新优惠':
+            e['added'].append(c['subject'])
+        elif c['type'] == '优惠结束':
+            e['removed'].append(c['subject'])
+        elif c['type'] == '换主图':
+            e['cover'] = {'before': c['before'], 'after': c['after']}
+    return [e for _, e in sorted(out.items()) if e['price'] or e['others'] or e['added'] or e['removed'] or e['cover']]
+
+
 def unique(items):
     return list(dict.fromkeys(items))
 
@@ -64,29 +92,7 @@ def recap(products, campaign=None, meta=None, reviewed=None):
         in_runs = [r for r in runs if inside(r['time'])]
         if not in_runs:
             continue  # 这个活动期内没采过它
-        moved = {}  # 代表规格以外，每次采集有多少个规格改了价
-        for s in p['skus']:
-            if s is sku:
-                continue
-            for a, b in zip(s['obs'], s['obs'][1:]):
-                if a['displayed'] is not None and b['displayed'] is not None and a['displayed'] != b['displayed']:
-                    moved[b['time']] = moved.get(b['time'], 0) + len(s.get('sku_ids') or [1])
-        evs = []
-        for prev, cur in zip(runs, runs[1:]):
-            a, b = price.get(prev['time']), price.get(cur['time'])
-            e = {'product': p['id'], 'title': p['title'], 'from': prev['time'], 'time': cur['time'], 'shot': cur['shot'],
-                 'price': None, 'others': moved.get(cur['time'], 0), 'added': [], 'removed': [], 'cover': None}
-            if a and b and (a['displayed'] != b['displayed'] or a.get('displayed_label') != b.get('displayed_label')):
-                e['price'] = {'label': b.get('displayed_label'), 'before_label': a.get('displayed_label'),
-                              'before': a['displayed'], 'after': b['displayed'],
-                              'diff': round(b['displayed'] - a['displayed'], 2)}
-            if prev['pv'] == cur['pv']:  # 两次的优惠识别规则不同时，优惠增减不可比
-                e['added'] = [x for x in cur['offers'] if x not in prev['offers']]
-                e['removed'] = [x for x in prev['offers'] if x not in cur['offers']]
-            if prev['cover'] and cur['cover'] and prev['cover'] != cur['cover']:
-                e['cover'] = {'before': prev['cover'], 'after': cur['cover']}
-            if e['price'] or e['others'] or e['added'] or e['removed'] or e['cover']:
-                evs.append(e)
+        evs = events_of(p, sku, runs)
 
         days = {}
         for r in runs:

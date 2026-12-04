@@ -9,9 +9,15 @@ def obs(time, displayed, before=448, offers=()):
             'offers': [{'label': x, 'state': 'applied'} for x in offers]}
 
 
-def product(skus, galleries=(), runs=(), pid='100', wid='w001'):
+def product(skus, galleries=(), runs=(), events=(), pid='100', wid='w001'):
     return {'id': pid, 'watch_id': wid, 'title': '测试商品', 'shop': '测试店', 'collected': True,
-            'skus': skus, 'galleries': list(galleries), 'runs': list(runs)}
+            'skus': skus, 'galleries': list(galleries), 'runs': list(runs), 'events': list(events)}
+
+
+def event(prev, time, kind, subject, before=None, after=None, display_changed=None):
+    """入库时算好的一条变化（MySQL的dwd_change_event）。"""
+    return {'from': prev, 'time': time, 'type': kind, 'subject': subject, 'before': before, 'after': after,
+            'display_changed': display_changed}
 
 
 # 北京时间：10-30 12:00、11-01 12:00、11-02 00:30、11-02 12:00
@@ -56,21 +62,29 @@ class RecapTest(unittest.TestCase):
         self.assertEqual((manual['rep']['name'], manual['rep']['auto']), ('正装', False))
         self.assertEqual(manual['group'], '精华')
 
-    def test_promo_changes_counted_only_between_same_parser_version(self):
+    def test_promo_events_counted_and_used_offers_from_latest_parser(self):
         sku = {'id': 's1', 'name': '50ml', 'obs': [
             obs(T1, 355), obs(T2, 355, offers=['满200减25']), obs(T3, 355, offers=['满200减25', '送赠品'])]}
         runs = [{'time': T1, 'pv': 1}, {'time': T2, 'pv': 3}, {'time': T3, 'pv': 3}]
-        out = recap([product([sku], runs=runs)], CAMPAIGN)
+        out = recap([product([sku], runs=runs, events=[event(T2, T3, '新优惠', '送赠品')])], CAMPAIGN)
         row = out['rows'][0]
-        self.assertEqual(row['promo_changes'], 1)  # T1到T2换了识别规则，不算玩法变化
+        self.assertEqual(row['promo_changes'], 1)
         self.assertEqual(row['used'], ['满200减25', '送赠品'])
         self.assertEqual([e['added'] for e in out['events']], [['送赠品']])
+        self.assertTrue(row['days']['2026-11-02']['promo'])
+
+    def test_rep_price_change_reads_prices_from_its_observations(self):
+        sku = {'id': 's1', 'name': '50ml', 'obs': [obs(T1, 355), obs(T3, 330)]}
+        out = recap([product([sku], events=[event(T1, T3, '改价', 's1', display_changed=1)])], CAMPAIGN)
+        self.assertEqual(out['events'][0]['price'], {'label': '平台加补后', 'before_label': '平台加补后',
+                                                     'before': 355, 'after': 330, 'diff': -25})
 
     def test_cover_change_and_other_sku_moves_become_one_event(self):
         rep = {'id': 's1', 'name': '黑色', 'obs': [obs(T1, 300), obs(T3, 300)]}
         other = {'id': 's2', 'name': '白色（3个尺码）', 'sku_ids': ['a', 'b', 'c'], 'obs': [obs(T1, 500), obs(T3, 480)]}
         galleries = [{'time': T1, 'images': ['aaa', 'x']}, {'time': T3, 'images': ['bbb', 'x']}]
-        out = recap([product([rep, other], galleries)], CAMPAIGN)
+        events = [event(T1, T3, '换主图', 'cover', 'aaa', 'bbb')] + [event(T1, T3, '改价', x, display_changed=1) for x in 'abc']
+        out = recap([product([rep, other], galleries, events=events)], CAMPAIGN)
         self.assertEqual(len(out['events']), 1)
         e = out['events'][0]
         self.assertIsNone(e['price'])
@@ -92,11 +106,11 @@ class RecapTest(unittest.TestCase):
         self.assertIsNone(out['rows'][0]['baseline'])
         self.assertEqual(out['rows'][0]['low']['price'], 340)
 
-    def test_empty_price_in_other_sku_not_counted_as_move(self):
-        rep = {'id': 's1', 'name': '50ml', 'obs': [obs(T1, 300), obs(T2, 300), obs(T3, 300)]}
-        other = {'id': 's2', 'name': '100ml', 'obs': [obs(T1, 500), obs(T2, None), obs(T3, 500)]}
-        out = recap([product([rep, other])], CAMPAIGN)
-        self.assertEqual(out['events'], [])
+    def test_only_before_price_change_and_other_kinds_not_in_recap(self):
+        rep = {'id': 's1', 'name': '50ml', 'obs': [obs(T1, 300), obs(T3, 300)]}
+        events = [event(T1, T3, '改价', 's1', display_changed=0), event(T1, T3, '换图', 'detail'),
+                  event(T1, T3, '参数变化', '功效', '保湿', '美白')]
+        self.assertEqual(recap([product([rep], events=events)], CAMPAIGN)['events'], [])
 
 
 if __name__ == '__main__':

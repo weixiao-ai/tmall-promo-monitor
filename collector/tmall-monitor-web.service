@@ -4,6 +4,8 @@ After=network.target
 
 [Service]
 WorkingDirectory=/opt/tmall-promo-monitor/feasibility
+# 读MySQL要解密mysql.enc，密钥和采集脚本用的是同一份
+EnvironmentFile=/root/.config/tmall-feasibility/cookie-key.env
 ExecStart=/opt/tmall-promo-monitor/feasibility/.venv/bin/python -m collector.web --port 8601
 Restart=on-failure
 UMask=0077

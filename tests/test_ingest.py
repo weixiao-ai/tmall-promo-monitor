@@ -225,56 +225,5 @@ class IngestTest(unittest.TestCase):
         self.assertEqual([(i['role'], i['sku_id']) for i in imgs], [('sku', 's1'), ('sku', 's2'), ('gallery', None)])
 
 
-class HistoryCountdownTest(unittest.TestCase):
-    """修复前已入库的数据里还存着带剩余时间的红包，复盘比较时要当成同一个优惠。"""
-    def test_countdown_texts_count_as_same_offer(self):
-        from collector.web import changes_between, offers_of
-
-        def o(text):
-            return {'skus': [], 'images': [], 'page_coupon_rows': [],
-                    'promos': [{'text': '超级立减73元', 'state': 'applied'}, {'text': text, 'state': 'applied'}]}
-        self.assertEqual([x['label'] for x in offers_of(o('17元红包28:06')['promos'])], ['超级立减73元', '17元红包'])
-        changes = changes_between({'observation': o('17元红包28:06')}, {'observation': o('17元红包26:51')}, {})
-        self.assertFalse([c for c in changes if '优惠' in c['kind']])
-
-
-class PropsChangeTest(unittest.TestCase):
-    """参数信息按参数名逐项比较：页面只调换顺序不算变化，之前没存参数的旧数据不比。"""
-    def obs(self, props):
-        o = {'item': {'item_id': '100'}, 'skus': [], 'images': [], 'promos': [], 'page_coupon_rows': []}
-        if props is not None:
-            o['props'] = [{'title': t, 'value': v} for t, v in props]
-        return {'observation': o, 'observed_at': '2026-11-30T10:00:00+00:00'}
-
-    def test_changed_added_removed_props_reported_order_ignored(self):
-        from collector.web import changes_between
-        a = self.obs([('功效', '保湿'), ('净含量', '50g 100g'), ('质地', '霜状')])
-        b = self.obs([('净含量', '50g'), ('功效', '保湿'), ('原料成分', '胜肽')])
-        got = {(c['kind'], c['before'], c['after']) for c in changes_between(a, b, {})}
-        self.assertEqual(got, {('参数变了：净含量', '50g 100g', '50g'), ('参数变了：质地', '霜状', '—'),
-                               ('参数变了：原料成分', '—', '胜肽')})
-
-    def test_old_observation_without_props_not_compared(self):
-        from collector.web import changes_between
-        self.assertEqual(changes_between(self.obs(None), self.obs([('功效', '保湿')]), {}), [])
-
-    def test_empty_sku_price_skipped_but_promo_price_drop_still_reported(self):
-        from collector.web import changes_between
-
-        def snap(skus):
-            return {'observation': {'item': {'item_id': '100'}, 'skus': skus, 'images': [], 'promos': [],
-                                    'page_coupon_rows': []}, 'observed_at': '2026-12-01T10:00:00+00:00'}
-
-        full = {'sku_id': 's1', 'price': {'label': '优惠前', 'fen': 50000, 'text': '500'},
-                'sub_price': {'label': '平台加补后', 'fen': 40000, 'text': '400'}}
-        empty = {'sku_id': 's1', 'price': None, 'sub_price': None}
-        no_sub = {'sku_id': 's1', 'price': {'label': '优惠前', 'fen': 50000, 'text': '500'}, 'sub_price': None}
-        self.assertEqual(changes_between(snap([full]), snap([empty]), {'s1': '50ml'}), [])
-        self.assertEqual(changes_between(snap([empty]), snap([full]), {'s1': '50ml'}), [])
-        got = changes_between(snap([full]), snap([no_sub]), {'s1': '50ml'})
-        self.assertEqual(len(got), 1)
-        self.assertEqual(got[0]['kind'], '平台加补后')
-
-
 if __name__ == '__main__':
     unittest.main()

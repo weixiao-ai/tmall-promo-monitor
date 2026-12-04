@@ -143,6 +143,8 @@ class ChangeRows(unittest.TestCase):
     def test_promos_compared_only_with_same_parser_version(self):
         caps = [run(1, promos=[promo('满200减20')]), run(2, promos=[promo('17元红包21:38')])]
         self.assertEqual(kinds(change_rows(caps)), [('02', '优惠结束', '满200减20'), ('02', '新优惠', '17元红包')])
+        # 修复前入库的红包带剩余时间，剩余时间不同还是同一个优惠
+        self.assertEqual(change_rows([caps[1], run(3, promos=[promo('17元红包20:05')])]), [])
         old = run(2, promos=[promo('17元红包')])
         old['dwd_item_capture'][0]['parser_version'] = 2
         self.assertEqual(change_rows([caps[0], old]), [])
@@ -153,7 +155,8 @@ class ChangeRows(unittest.TestCase):
         self.assertEqual(kinds(change_rows(caps)), [('03', '换主图', 'cover'), ('03', '换图', 'gallery')])
 
     def test_props_compared_with_last_delivered(self):
-        caps = [run(1, props={'功效': '保湿'}), run(2), run(3, props={'功效': '美白', '净含量': '30ml'})]
+        caps = [run(1, props={'功效': '保湿'}), run(2), run(3, props={'功效': '美白', '净含量': '30ml'}),
+                run(4, props={'净含量': '30ml', '功效': '美白'})]  # 只换顺序不算
         self.assertEqual(kinds(change_rows(caps)), [('03', '参数变化', '净含量'), ('03', '参数变化', '功效')])
 
     def test_belt_end_change(self):

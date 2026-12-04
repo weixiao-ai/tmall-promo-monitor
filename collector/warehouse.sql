@@ -195,6 +195,7 @@ CREATE TABLE IF NOT EXISTS dwd_sku_price (
   run_id VARCHAR(20) NOT NULL,
   watch_id VARCHAR(16) NOT NULL,
   sku_id VARCHAR(20) NOT NULL,
+  seq SMALLINT NOT NULL COMMENT '页面上规格的顺序，从1起',
   product_id VARCHAR(20) NOT NULL,
   observed_at DATETIME(3),
   bj_date DATE NOT NULL,

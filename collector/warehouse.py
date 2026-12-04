@@ -17,7 +17,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from collector.collect_once import strip_countdown
-from collector.web import offers_of, parser_version
 
 BJ = timezone(timedelta(hours=8))
 SLOTS = ((0, 30), (12, 0), (20, 30))
@@ -47,6 +46,40 @@ def slot_of(run_id):
 def price_cols(prefix, p):
     p = p or {}
     return {f'{prefix}_label': p.get('label'), f'{prefix}_fen': p.get('fen'), f'{prefix}_qualifier': p.get('qualifier')}
+
+
+def real_promos(promos):
+    """把「17元红包21:38」这类带剩余时间的条目当成「17元红包」（11-20修复前入库的数据里还有），剩余时间每次都变，会被当成优惠增减。"""
+    out = {}
+    for p in promos:
+        text = strip_countdown(p['text'])
+        out.setdefault(text, {**p, 'text': text})
+    return list(out.values())
+
+
+def offers_of(promos):
+    """页面优惠展示：横幅里的标题已经出现在页面优惠行里就不重复；活动行（如送淘金币）记为可参加。"""
+    promos = real_promos(promos)
+    texts = [p['text'] for p in promos]
+    out = []
+    for p in promos:
+        if p.get('source_type') == 'PROMOTION_BANNER' and any(p['text'] in t and t != p['text'] for t in texts):
+            continue
+        state = p['state']
+        if state == 'unknown' and p.get('group_title') == '活动':
+            state = 'available'
+        out.append({'label': p['text'], 'state': state,
+                    'evidence': p['text'] + ('（新客专享，看账号）' if p.get('account_specific') else '')})
+    return out
+
+
+def parser_version(obs):
+    # 20:34那次已用新规则但还没写版本号，按新规则才有的account_specific字段认
+    if 'page_coupon_rows' in obs:
+        return 3  # 3：以页面上已享受、可再享两行为准
+    if obs.get('parser_version'):
+        return obs['parser_version']
+    return 2 if any('account_specific' in p for p in obs.get('promos', [])) else 1
 
 
 def capture_rows(rec, agent):
@@ -81,8 +114,8 @@ def capture_rows(rec, agent):
                                 'first_seen_at': seen, 'last_seen_at': seen})
     out['dim_product'].append({'product_id': pid, 'shop_id': shop.get('shopId'), 'title': item.get('title'),
                                'first_seen_at': seen, 'last_seen_at': seen})
-    for s in obs['skus']:
-        out['dwd_sku_price'].append({**key, 'sku_id': s['sku_id'], 'product_id': pid, **when, 'sku_name': s['name'],
+    for i, s in enumerate(obs['skus'], 1):
+        out['dwd_sku_price'].append({**key, 'sku_id': s['sku_id'], 'seq': i, 'product_id': pid, **when, 'sku_name': s['name'],
                                      **price_cols('price', s['price']), **price_cols('sub_price', s['sub_price']),
                                      'stock_text': s['stock_text'], 'buy_limit': s['limit'],
                                      # 某一轮这个规格整个没采到价格，是没采到，不算改价

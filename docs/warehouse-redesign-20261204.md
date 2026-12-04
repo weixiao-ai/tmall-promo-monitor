@@ -2,7 +2,7 @@
 
 > 本文回答两件事：一套干净的数仓分层应该怎么分；本项目12-01版MySQL分层（`docs/data-model-draft-20261113.md`第10节、`collector/warehouse.sql`）怎么精简。
 > 12-04初稿写完后，对照`warehouse.sql`、`warehouse.py`、`recap.py`、`web.py`逐条核对过一遍，本版按核对结论改写：去掉站不住的理由，修正会出错的设计，补上漏掉的根本问题。
-> **状态**：12-04用户同意按本版改云数据库。ODS四张表不动，派生表和视图删掉重建，从ODS全量重算。网页和Excel仍读服务器文件，切换MySQL是下一步。
+> **状态**：12-04用户同意按本版改云数据库。ODS四张表不动，派生表和视图删掉重建，从ODS全量重算。网页和Excel已在12-04改读MySQL（第7节第3步）。
 
 ---
 
@@ -156,7 +156,7 @@ flowchart LR
 | 表名 | 粒度 | 字段 | 相对12-01版 |
 |---|---|---|---|
 | `dwd_item_capture` | `run_id, watch_id` | 原有字段，加：`cover_sha256`、`gallery_fingerprint`、`sku_image_fingerprint`、`detail_fingerprint`、`banner_fingerprint`、`props_json`、`promos_json` | 指纹四个角色都保留，规格图和活动横幅换图照常能报，省掉`dwd_image_set`；参数存`props_json`，省掉`dwd_product_prop`；`promos_json`存页面展示口径的优惠（见第5节），明细视图不再用子查询拼 |
-| `dwd_sku_price` | `run_id, watch_id, sku_id` | 原有字段，加：`observed_at`、`bj_date`、`slot`、`has_price` | `has_price`表示优惠前和主显示价至少有一个不为空，空价不算改价的规则收在这里 |
+| `dwd_sku_price` | `run_id, watch_id, sku_id` | 原有字段，加：`seq`（页面上的规格顺序）、`observed_at`、`bj_date`、`slot`、`has_price` | `has_price`表示优惠前和主显示价至少有一个不为空，空价不算改价的规则收在这里 |
 | `dwd_promo` | `run_id, watch_id, seq` | 不变 | 唯一的优惠明细表，`dwd_coupon_row`并入 |
 | `dwd_image_occurrence` | `run_id, watch_id, seq` | 不变 | 每次快照保留具体原图版本，导出用当时的图 |
 | `dwd_change_event` | `run_id, watch_id, change_type, subject` | `product_id, observed_at, bj_date, slot, prev_run_id, prev_observed_at, before_value, after_value, diff_fen, display_changed` | **新增**，取代`ads_change_alert`里的比较逻辑。同一个`watch_id`的相邻两次成功采集比一次（同一条链接、同一个账号才放一起比） |
@@ -231,9 +231,9 @@ flowchart LR
 
 1. ~~确认方案~~：12-04用户同意，同步改`docs/data-model-draft-20261113.md`第10节、`docs/warehouse-grain-check.sql`、`docs/project-map.md`。
 2. 云数据库：删掉12-01版的派生表和视图（ODS不动），按新`warehouse.sql`建表，从ODS全量重算，逐轮对账、粒度核对。回退办法：用12-01版的`warehouse.sql`和`warehouse.py`重新建表、重算即可，原始数据都在ODS和服务器文件里。
-3. 网页和Excel改读MySQL（还没做）：`build_state`改从DWD取，变化记录和复盘的变化统计改读`dwd_change_event`，删掉`web.py`的`changes_between`和`recap.py`的`evs`。切之前拿网页现在的结果和库里算的逐商品对一遍。
+3. ~~网页和Excel改读MySQL~~：12-04做完。`build_state`改从DWD取，变化记录和复盘的变化统计改读`dwd_change_event`，删掉`web.py`的`changes_between`和`recap.py`的`evs`。切之前拿网页现在的结果和库里算的逐商品对过一遍，结果记在WORKLOG。为了保持页面上的规格顺序，`dwd_sku_price`加了`seq`列。
 
-## 8. 待用户确认（影响第3步网页切换后的显示）
+## 8. 显示口径（12-04用户确认，三项都按下面做）
 
 1. 规格消失：网页现在一次没看到就报「这次没看到的规格」，统一后按D14连续两次没看到才报下架。
 2. 复盘的「主图更换次数」继续按第一张主图算（换主图）；整组轮播图变化另记为换图，不计入这个次数。
