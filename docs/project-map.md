@@ -33,7 +33,7 @@
 3. 再`GET /api/ingest/watchlist`拿这一轮要采的商品（排期规则`collector/schedule.py`），逐个打开商品页，`POST /api/ingest/item`；服务器`collector/ingest.py`校验入库到`results/full/<批次>/`，同时存首屏组件原文`components.json`；详情页参数信息由`collector/collect_once.py`的`base_props`拆进观察的`props`。
 4. 一轮结束`POST /api/ingest/finish`，服务器跑`collector/after-upload.sh`：识别主图、没采全发飞书（`collector/notify.py`）。
 5. 网页首页复盘按活动汇总：`collector/recap.py`，只算这个活动的商品。
-6. 同一个`after-upload.sh`在识图之后跑`python -m collector.warehouse load --run-id <批次>`，把这一轮写进阿里云MySQL（`collector/warehouse.py`、`collector/warehouse.sql`）。对账`python -m collector.warehouse check`，粒度核对和查数SQL在`docs/warehouse-grain-check.sql`。数据库密码加密存在服务器`mysql.enc`，用户运行`collector/set-db.sh`保存。
+6. 同一个`after-upload.sh`在识图之后跑`python -m collector.warehouse load --run-id <批次>`，把这一轮写进阿里云MySQL（`collector/warehouse.py`、`collector/warehouse.sql`）。对账`python -m collector.warehouse check`，粒度核对和查数SQL在`docs/warehouse-grain-check.sql`，各表粒度、每段核对什么和最近一次结果见`docs/warehouse-verify-20261204.md`。数据库密码加密存在服务器`mysql.enc`，用户运行`collector/set-db.sh`保存。
 7. 网页后台`collector/web.py`的`load_db`从MySQL读成功的采集、规格价格（按页面顺序`seq`）、图片和`ads_change_alert`，复盘`collector/recap.py`的变化统计用这些变化事件。所以一轮传完要等识图和入库跑完，网页上才看得到；采集记录页的进度仍读`results/full/<批次>/batch.json`，是实时的。网页服务靠`EnvironmentFile`载入解密密钥（`collector/tmall-monitor-web.service`）。
 
 签名密钥、飞书地址只在服务器和本机`extension/config.local.js`，不进仓库和聊天。
