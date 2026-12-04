@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>竞品监测后台</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
   --side:#16181d;--side-2:#1f2229;--side-text:#a9adb7;--side-active:#fff;
@@ -1057,10 +1055,16 @@ document.addEventListener('click', e => {
     if (a==='cf-phase-del') { readCF(); CF.phases.splice(+btn.dataset.j, 1); route(); }
     if (a==='cf-shop') { readCF(); const i = CF.shops.findIndex(x => x.url === btn.dataset.url);
       if (i >= 0) CF.shops.splice(i, 1); else CF.shops.push({url: btn.dataset.url, keyword: '', top: 10}); route(); }
-    if (a==='cf-shop-add') { readCF(); const raw = document.getElementById('cf-newshop').value.trim(); let host = '';
-      try { host = new URL(raw.includes('://') ? raw : 'https://' + raw).hostname; } catch {}
-      if (!/^[a-z0-9-]+\.(tmall|taobao)\.com$/.test(host) || /^(detail|item|www)\./.test(host)) { toast('要填天猫或淘宝的店铺首页链接'); return; }
-      if (!CF.shops.some(x => x.url === `https://${host}/`)) CF.shops.push({url: `https://${host}/`, keyword: '', top: 10}); route(); }
+    if (a==='cf-shop-add') { readCF(); const raw = document.getElementById('cf-newshop').value.trim(); let url = '';
+      try {
+        const u = new URL(raw.includes('://') ? raw : 'https://' + raw), host = u.hostname.toLowerCase(), sid = u.searchParams.get('shop_id') || '';
+        const m = host.match(/^shop(\d+)\.(taobao|tmall)\.com$/), sub = host.split('.')[0];
+        const bad = new Set(['www','detail','item','list','s','login','passport','cart','buy','member','chaoshi','pages','store','shop','favorite','h5','m','i','world','ju','temai','trade','help','service']);
+        if (m || (/^\d{5,15}$/.test(sid) && /\.(taobao|tmall)\.com$/.test(host))) url = `https://shop${m ? m[1] : sid}.taobao.com/`;
+        else if (/^[a-z0-9-]+\.tmall\.com$/.test(host) && !bad.has(sub)) url = `https://${host}/`;
+      } catch {}
+      if (!url) { toast('要填天猫或淘宝的店铺首页链接'); return; }
+      if (!CF.shops.some(x => x.url === url)) CF.shops.push({url, keyword: '', top: 10}); route(); }
     if (a==='cf-link') { readCF(); const id = idOf(btn.dataset.url), i = CF.links.findIndex(u => idOf(u) === id);
       if (i >= 0) CF.links.splice(i, 1); else CF.links.push(btn.dataset.url); route(); }
     if (a==='cf-save') { readCF(); const err = document.getElementById('cf-err');
@@ -1140,7 +1144,11 @@ document.getElementById('reset').addEventListener('click', () => { S = initState
     document.querySelector('.demo-tag').title = ORG ? '商品、价格、图片是服务器真实采集的数据；品牌、店铺、添加暂停商品、审核这些操作只存在你的浏览器里，不影响正式网页和每天的采集' : '商品、价格、图片来自服务器上的定时采集；审核、设置、成员页的操作暂时只存在你的浏览器里';
     if (ORG) document.title = '竞品监测 · 品牌层级演示';
     try { await reload(); } catch { document.getElementById('page').innerHTML = '<div class="card empty">连不上服务器后台，请稍后刷新</div>'; return; }
-    setInterval(async () => { if (!document.hidden && !document.querySelector('.mask') && !location.hash.startsWith('#/settings')) { try { await reload(); route(); } catch {} } }, 120000);
+    setInterval(async () => {
+      const h = location.hash;
+      const editing = h.startsWith('#/settings') || h.startsWith('#/review/') || /^#\/campaigns\/(new|[^/]+\/edit)/.test(h) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
+      if (!document.hidden && !document.querySelector('.mask') && !editing) { try { await reload(); route(); } catch {} }
+    }, 120000);
   }
   route();
 })();

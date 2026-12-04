@@ -49,8 +49,8 @@ async function call(method, path, payload) {
     throw e;
   }
   const j = await r.json().catch(() => ({}));
-  // 请求发出后电脑睡着，醒来才送到服务器，签名已经过期
-  if (!r.ok && Date.now() - t0 > 60e3) throw new Slept(`电脑中途睡眠，上传被拒（服务器${r.status}）`);
+  // 请求发出后电脑睡着，醒来才送到服务器，签名已经过期；服务器超时或500不当成睡眠
+  if (r.status === 403 && j.error === 'stale_request' && Date.now() - t0 > 60e3) throw new Slept('电脑中途睡眠，上传签名已过期');
   if (!r.ok) throw new Error(`服务器${r.status} ${j.error || ''}`);
   return j;
 }
@@ -196,7 +196,7 @@ async function collectOne(win, tabId, row, runId) {
       if (Date.now() - loginSince > 25e3) return {...base, status: 'login_required', login_state: 'not_logged_in'};
       continue;
     }
-    if (!/^https:\/\/detail\.tmall\.com\//.test(tab.url || '')) continue;
+    if (!/^https:\/\/(detail\.tmall|item\.taobao)\.com\//.test(tab.url || '')) continue;
     page = await exec(tabId, readPage).catch(() => null);
     if (!page) continue;
     if (page.verify) return await gate(page);

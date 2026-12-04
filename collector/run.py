@@ -7,6 +7,7 @@ import json
 import os
 import random
 import re
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -62,8 +63,9 @@ def archive_image(occurrence, root):
             if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
                 raise ValueError('archive_hash_mismatch')
         else:
-            with path.open('xb') as f:
-                f.write(body)
+            tmp = path.with_name(f'.{sha}.{threading.get_ident()}.tmp')
+            tmp.write_bytes(body)
+            tmp.replace(path)
         out.update(status='ok', sha256=sha, byte_size=len(body), width=size[0], height=size[1],
                    format=fmt, server_relative_path=str(relative))
     except Exception as e:

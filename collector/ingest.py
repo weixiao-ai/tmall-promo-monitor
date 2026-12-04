@@ -10,6 +10,7 @@ results/full/<批次>/<watch_id>/observation.json，网页、复盘、识图、�
 """
 import base64
 import binascii
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import hmac
 import json
@@ -18,6 +19,7 @@ import time
 from pathlib import Path
 
 from collector.collect_once import build_observation
+from collector.extract import original_image_url
 from collector.run import utc, write_json
 
 RUN_RE = re.compile(r'\d{8}T\d{6}Z')
@@ -73,6 +75,37 @@ class Ingest:
             d = d / watch_id
         return d
 
+    def _archive_images(self, images):
+        """同一次采集内多尺码共用同一张色卡图时按原图链接去重并并发下载，保留每条规格关联。"""
+        if not images:
+            return []
+        unique, keys = {}, []
+        for o in images:
+            try:
+                k = original_image_url(o['source_url'])
+            except ValueError:
+                k = o['source_url']
+            keys.append(k)
+            unique.setdefault(k, dict(o))
+        if len(unique) == 1:
+            k, sample = next(iter(unique.items()))
+            done = {k: self.archive(sample, str(self.root))}
+        else:
+            with ThreadPoolExecutor(max_workers=min(6, len(unique))) as pool:
+                futs = {k: pool.submit(self.archive, sample, str(self.root)) for k, sample in unique.items()}
+                done = {k: f.result() for k, f in futs.items()}
+        out = []
+        for o, k in zip(images, keys):
+            a = dict(done[k])
+            for field in ('role', 'position', 'sku_id', 'source_url', 'note'):
+                if field in o:
+                    a[field] = o[field]
+                else:
+                    a.pop(field, None)
+            a.pop('requested_original_url', None)
+            out.append(a)
+        return out
+
     def item(self, p):
         rows = {r['watch_id']: r for r in self.rows()}
         dest = self._dest(p.get('run_id'), p.get('watch_id'))
@@ -112,9 +145,7 @@ class Ingest:
             obs['detail_source'] = p.get('desc_source') if p.get('desc_source') in ('getdesc', 'dom') else 'not_seen'
             rec['observed_at'] = p.get('observed_at') or utc()
             t1 = time.monotonic()
-            archived = [self.archive(dict(o), str(self.root)) for o in obs['images']]
-            for a in archived:
-                a.pop('requested_original_url', None)
+            archived = self._archive_images(obs['images'])
             obs['images'] = archived
             rec['image_seconds'] = round(time.monotonic() - t1, 2)
             failed = sum(a.get('status') != 'ok' for a in archived)

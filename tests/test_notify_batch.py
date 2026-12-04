@@ -38,6 +38,13 @@ class NotifyBatchTest(unittest.TestCase):
             'stopped': 'verification_required', 'products': [{'watch_id': 'w001', 'status': 'verification_required'}]}, {}))
         self.assertIn('采集电脑：server', lines)
 
+    def test_watchdog_stays_silent_when_nothing_due(self):
+        from collector import web
+        with patch.object(web, 'due_rows', return_value=[]), patch.object(web, 'shops_due', return_value=[]), \
+                patch.object(notify, 'send') as transport:
+            notify.notify_watchdog()
+            self.assertEqual(transport.call_count, 0)
+
 
 if __name__ == '__main__':
     unittest.main()

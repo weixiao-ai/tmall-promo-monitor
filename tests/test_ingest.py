@@ -204,6 +204,26 @@ class IngestTest(unittest.TestCase):
         b = json.loads((self.root / 'full' / RUN / 'batch.json').read_text())
         self.assertEqual(b['products'][0]['status'], 'login_required')
 
+    def test_shared_sku_image_url_downloaded_once_per_capture(self):
+        calls = []
+
+        def counting_archive(occ, root):
+            calls.append(occ['source_url'])
+            return fake_archive(occ, root)
+
+        ing = Ingest(self.root, lambda: ROWS, archive=counting_archive)
+        page = res()
+        page['componentsVO']['headImageVO'] = {'images': ['https://img.alicdn.com/imgextra/a.jpg']}
+        page['skuBase'] = {
+            'props': [{'pid': '1', 'values': [{'vid': '10', 'name': '白色', 'image': 'https://img.alicdn.com/imgextra/a.jpg_q50.jpg_.webp'}]},
+                      {'pid': '2', 'values': [{'vid': '20', 'name': 'S'}, {'vid': '21', 'name': 'M'}]}],
+            'skus': [{'skuId': 's1', 'propPath': '1:10;2:20'}, {'skuId': 's2', 'propPath': '1:10;2:21'}],
+        }
+        ing.item(self.ok_item(res=page))
+        self.assertEqual(len(calls), 1)
+        imgs = json.loads((self.root / 'full' / RUN / 'w001' / 'observation.json').read_text())['observation']['images']
+        self.assertEqual([(i['role'], i['sku_id']) for i in imgs], [('sku', 's1'), ('sku', 's2'), ('gallery', None)])
+
 
 class HistoryCountdownTest(unittest.TestCase):
     """修复前已入库的数据里还存着带剩余时间的红包，复盘比较时要当成同一个优惠。"""
@@ -237,6 +257,23 @@ class PropsChangeTest(unittest.TestCase):
     def test_old_observation_without_props_not_compared(self):
         from collector.web import changes_between
         self.assertEqual(changes_between(self.obs(None), self.obs([('功效', '保湿')]), {}), [])
+
+    def test_empty_sku_price_skipped_but_promo_price_drop_still_reported(self):
+        from collector.web import changes_between
+
+        def snap(skus):
+            return {'observation': {'item': {'item_id': '100'}, 'skus': skus, 'images': [], 'promos': [],
+                                    'page_coupon_rows': []}, 'observed_at': '2026-12-01T10:00:00+00:00'}
+
+        full = {'sku_id': 's1', 'price': {'label': '优惠前', 'fen': 50000, 'text': '500'},
+                'sub_price': {'label': '平台加补后', 'fen': 40000, 'text': '400'}}
+        empty = {'sku_id': 's1', 'price': None, 'sub_price': None}
+        no_sub = {'sku_id': 's1', 'price': {'label': '优惠前', 'fen': 50000, 'text': '500'}, 'sub_price': None}
+        self.assertEqual(changes_between(snap([full]), snap([empty]), {'s1': '50ml'}), [])
+        self.assertEqual(changes_between(snap([empty]), snap([full]), {'s1': '50ml'}), [])
+        got = changes_between(snap([full]), snap([no_sub]), {'s1': '50ml'})
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0]['kind'], '平台加补后')
 
 
 if __name__ == '__main__':

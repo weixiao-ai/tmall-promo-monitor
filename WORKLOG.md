@@ -441,3 +441,12 @@
 - 粒度核对15张表视图全部行数等于粒度键数；再导一遍行数不变。维度：店铺3、商品11、规格103、图片360；识图61条、机制147条；活动2个、活动商品22个。
 - 变化提醒第一次有1144条，拆开看：改价696条里547条是一边整个规格没有价格，属于没采到，改成两边都有价格才比，降到149条；换图182条抽查是真换（主图第一张换了，11-13那批在北京11-14零点前后），图片都是原图链接。
 - 部署：服务器`after-upload.sh`先核对和上次提交一致，备份`.bak-20261202`后覆盖，用12-01那轮试跑`load --run-id`正常。项目地图已改：决定表标为已落地，待办加网页改读MySQL和价格为空待查。
+
+## 2026-12-02 巡检与稳健性优化
+
+- 空价口径统一：`collector/web.py`的`changes_between`和`collector/recap.py`统计其他规格改价时，跳过某轮整格无价的规格，与MySQL的`ads_change_alert`一致（促销价正常消失但仍有优惠前价的照常报）。
+- 单商品图片归档优化：`collector/ingest.py`在同一次商品采集内按原图URL去重并最多6线程并发下载（保留每条规格关联）；`collector/run.py`的`archive_image`改为临时文件原子替换，避免并发写入冲突。
+- 后台与收尾脚本：`collector/web.py`消除`build_state`里每轮重复读盘、给`state()`加锁、`toggle()`改走原子`save_json`；`collector/after-upload.sh`加`flock`防止并发识图和写库冲突并去重`source`；`collector/warehouse.py`按`--run-id`增量入库时只扫当天榜单和未入库/本轮相关识图、避免重复读文件；`collector/notify.py`的`notify_watchdog`适配无活动不采和Chrome扩展提示；更新`collector/requirements.txt`。
+- 扩展0.2.2：`manifest.json`、`hook.js`、`background.js`补齐`item.taobao.com`支持（与服务端`parse_link`一致）；上传接口仅在`403 stale_request`且超时60秒时按电脑睡眠中断，不再把服务端504/500误判为睡眠。
+- 网页端：`demo/app_template.html`移除阻塞国内加载的Google Fonts外链；2分钟自动刷新跳过活动编辑和审核页及输入焦点状态；`cf-shop-add`按后端`shop_url`规则支持`?shop_id=`并拦截非店铺域名。
+- 尚未部署到服务器，扩展改动提交后需跑`bash tools/release-extension.sh`再刷新。

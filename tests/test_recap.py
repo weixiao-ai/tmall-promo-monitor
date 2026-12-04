@@ -92,6 +92,12 @@ class RecapTest(unittest.TestCase):
         self.assertIsNone(out['rows'][0]['baseline'])
         self.assertEqual(out['rows'][0]['low']['price'], 340)
 
+    def test_empty_price_in_other_sku_not_counted_as_move(self):
+        rep = {'id': 's1', 'name': '50ml', 'obs': [obs(T1, 300), obs(T2, 300), obs(T3, 300)]}
+        other = {'id': 's2', 'name': '100ml', 'obs': [obs(T1, 500), obs(T2, None), obs(T3, 500)]}
+        out = recap([product([rep, other])], CAMPAIGN)
+        self.assertEqual(out['events'], [])
+
 
 if __name__ == '__main__':
     unittest.main()

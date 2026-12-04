@@ -69,7 +69,7 @@ def recap(products, campaign=None, meta=None, reviewed=None):
             if s is sku:
                 continue
             for a, b in zip(s['obs'], s['obs'][1:]):
-                if a['displayed'] != b['displayed']:
+                if a['displayed'] is not None and b['displayed'] is not None and a['displayed'] != b['displayed']:
                     moved[b['time']] = moved.get(b['time'], 0) + len(s.get('sku_ids') or [1])
         evs = []
         for prev, cur in zip(runs, runs[1:]):

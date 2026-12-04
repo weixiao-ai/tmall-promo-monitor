@@ -176,7 +176,11 @@ def notify_check(args):
 
 
 def notify_watchdog():
-    """这一轮的采集时间过去40分钟，看有没有在那之后开始的批次。"""
+    """这一轮的采集时间过去40分钟，看有没有在那之后开始的批次；没有活动要采的日子不报。"""
+    from collector import web
+    if not web.due_rows() and not web.shops_due():
+        print(json.dumps({'watchdog': 'no_active_campaign'}), flush=True)
+        return
     now = datetime.now(timezone.utc)
     recent = [d for d in FULL.iterdir() if d.is_dir() and re.fullmatch(r'\d{8}T\d{6}Z', d.name)
               and (now - datetime.strptime(d.name, '%Y%m%dT%H%M%SZ').replace(tzinfo=timezone.utc)).total_seconds() < 50 * 60]
@@ -186,10 +190,10 @@ def notify_watchdog():
     print(json.dumps({'watchdog': [d.name for d in recent]}), flush=True)
     if recent:
         return
-    send('天猫竞品监测：家里电脑没有传数据上来', [
-        f'检查时间：{bj()}（北京时间）', '这一轮定时采集过去40分钟了，服务器还没收到家里电脑的结果。',
-        '可能是电脑关机、睡眠、断网，或者采集程序出错。',
-        '需要处理：到家里电脑上看logs文件夹里的run.log，或者双击3-run-now.bat试采一次。'])
+    send('天猫竞品监测：采集电脑没有传数据上来', [
+        f'检查时间：{bj()}（北京时间）', '这一轮定时采集过去40分钟了，服务器还没收到采集扩展上传的结果。',
+        '可能是电脑关机、睡眠、断网，或者 Chrome 没有开着。',
+        '需要处理：确认采集电脑开着且 Chrome 正在运行，在扩展面板里看最近日志，需要时点「现在采一轮」补采。'])
 
 
 def main():

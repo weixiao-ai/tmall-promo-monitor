@@ -3,7 +3,7 @@
 // 店铺搜索页：销量列表请求 /i/asynSearch.htm 的返回形如 jsonp123("HTML片段")，
 // 页面可能用脚本标签取（只能在页面的回调函数被调用时顺手读参数），也可能用XHR或fetch取，两种都接。
 (() => {
-  const onShop = location.hostname !== 'detail.tmall.com';
+  const onShop = !['detail.tmall.com', 'item.taobao.com'].includes(location.hostname);
   const shopList = getHtml => {
     try { window.__tpmShopList = {...TPMShop.parseList(getHtml(), document), page: location.href}; }
     catch (e) { window.__tpmShopList = {status: 'unknown_layout'}; }

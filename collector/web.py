@@ -41,6 +41,7 @@ META = Path('results/state/meta.json')
 RANKINGS = Path('results/rankings')
 RANK_STATUSES = {'ok', 'empty', 'unknown_layout', 'shop_mismatch', 'keyword_lost'}
 LOCK = threading.Lock()
+STATE_LOCK = threading.Lock()
 _cache = {'at': 0, 'key': None, 'state': None}
 
 
@@ -283,6 +284,10 @@ def changes_between(prev, cur, names):
         if not old:
             out.append({'sku': name, 'kind': '新出现的规格', 'before': '—', 'after': name, 'diff': None})
             continue
+        # 某一轮这个规格整个没采到价格，是没采到，不算改价（与MySQL的ads_change_alert一致）
+        if ((old.get('price') or {}).get('fen') is None and (old.get('sub_price') or {}).get('fen') is None) or \
+           ((s.get('price') or {}).get('fen') is None and (s.get('sub_price') or {}).get('fen') is None):
+            continue
         for key in ('sub_price', 'price'):
             x, y = old.get(key) or {}, s.get(key) or {}
             if x.get('fen') != y.get('fen') or x.get('label') != y.get('label'):
@@ -323,9 +328,10 @@ def build_state():
     rows = read_watchlist(WATCHLIST)
     paused = paused_ids()
     meta = load_json(META, {})
-    by_wid = {}
+    by_wid, obs_by_key = {}, {}
     for r in load_observations():
         by_wid.setdefault(r['watch_id'], []).append(r)
+        obs_by_key[(r['_batch'], r['watch_id'])] = r['observation']
     products, changes = [], []
     for row in rows:
         hist = by_wid.get(row['watch_id'], [])
@@ -423,12 +429,10 @@ def build_state():
         ok = [x for x in ps if x['status'] == 'complete']
         skus = imgs = 0
         for x in ok:
-            try:
-                o = json.loads((d / x['watch_id'] / 'observation.json').read_text())['observation']
+            o = obs_by_key.get((d.name, x['watch_id']))
+            if o:
                 skus += len(o['skus'])
                 imgs += len(o['images'])
-            except (OSError, ValueError, KeyError):
-                pass
         single = len(ps) == 1 and not running
         method = '单独采集' if single else '整轮采集'
         if running:
@@ -469,11 +473,13 @@ def build_state():
 
 
 def state():
-    key = (WATCHLIST.stat().st_mtime, PAUSED.stat().st_mtime if PAUSED.exists() else 0,
-           max((p.stat().st_mtime for p in FULL.glob('*')), default=0))
-    if _cache['key'] != key or time.time() - _cache['at'] > 60:
-        _cache.update(state=build_state(), key=key, at=time.time())
-    return _cache['state']
+    mtime = lambda p: p.stat().st_mtime if p.exists() else 0
+    with STATE_LOCK:
+        key = (mtime(WATCHLIST), mtime(PAUSED), mtime(CAMPAIGNS), mtime(META), mtime(REVIEWS),
+               max((p.stat().st_mtime for p in FULL.glob('*')), default=0))
+        if _cache['key'] != key or time.time() - _cache['at'] > 60:
+            _cache.update(state=build_state(), key=key, at=time.time())
+        return _cache['state']
 
 
 def parse_link(raw):
@@ -654,8 +660,7 @@ def toggle(watch_id):
     with LOCK:
         ids = paused_ids()
         ids.symmetric_difference_update({watch_id})
-        PAUSED.parent.mkdir(parents=True, exist_ok=True)
-        PAUSED.write_text(json.dumps(sorted(ids)))
+        save_json(PAUSED, sorted(ids))
     return watch_id in ids
 
 
