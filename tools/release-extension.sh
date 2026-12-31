@@ -10,7 +10,7 @@ if ! git diff --quiet HEAD -- extension; then
   echo "extension/里有没提交的改动，先提交再发布"; exit 1
 fi
 for f in extension/*.js; do node --check "$f"; done
-node tests/test_shop_top_items.cjs > /dev/null || { echo "扩展测试没通过，不发布"; exit 1; }
+node --test tests/test_shop_top_items.cjs tests/test_extension_core.cjs > /dev/null || { echo "扩展测试没通过，不发布"; exit 1; }
 
 tmp=$(mktemp -d)
 git archive HEAD extension | tar -x -C "$tmp"

@@ -1,29 +1,49 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>天猫竞品采集</title>
 <style>
-body{width:340px;margin:0;font:13px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d2022;background:#fff}
-@media (prefers-color-scheme:dark){body{color:#e8e6e1;background:#1c1f21}.box{border-color:#30353a!important}button{background:#26292c!important;color:#e8e6e1!important;border-color:#3a3f44!important}}
-main{padding:14px 16px}h1{font-size:15px;margin:0 0 8px}
+body{width:360px;margin:0;font:13px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d2022;background:#fff}
+@media (prefers-color-scheme:dark){body{color:#e8e6e1;background:#1c1f21}.box{border-color:#30353a!important}button{background:#26292c!important;color:#e8e6e1!important;border-color:#3a3f44!important}.warn{background:#332810!important;border-color:#664d16!important;color:#f3d285!important}}
+main{padding:14px 16px}h1{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
 .box{border:1px solid #e3e1db;border-radius:8px;padding:8px 10px;margin-bottom:10px}
+.warn{background:#fff8e6;border-color:#f0d48a;color:#6e4b00}
 .k{color:#80868a}.row{display:flex;gap:8px;margin-bottom:10px}
-button{flex:1;min-height:36px;border:1px solid #d5d3cc;background:#fafaf8;border-radius:8px;cursor:pointer;font:inherit}
+button{flex:1;min-height:34px;border:1px solid #d5d3cc;background:#fafaf8;border-radius:8px;cursor:pointer;font:inherit;padding:0 8px}
+button.sm{flex:0 0 auto;min-height:26px;font-size:12px;padding:0 8px}
+button.danger{color:#b42318;border-color:#f0b4ae}
 button:hover{filter:brightness(.97)}button:disabled{opacity:.5;cursor:not-allowed}
-#logs{max-height:220px;overflow:auto;font-size:12px;white-space:pre-wrap;color:#55585f}
+#logs{max-height:180px;overflow:auto;font-size:12px;white-space:pre-wrap;color:#55585f}
 #shop-url,#shop-keyword{box-sizing:border-box;width:100%;padding:7px;margin:6px 0;font:inherit;border:1px solid #aaa;border-radius:5px}
-#shop-result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;font-size:12px}
-#shop-read{width:100%;margin:6px 0}
+#shop-result,#inspect-result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:12px;margin-top:6px}
+#shop-read,#inspect{width:100%;margin:4px 0}
+.hidden{display:none}
 </style></head>
 <body><main>
-<h1>天猫竞品采集</h1>
-<div class="box"><div><span class="k">下一轮：</span><span id="next">—</span></div><div><span class="k">上一轮：</span><span id="last">还没有</span></div><div id="state"></div></div>
+<h1><span>天猫竞品采集</span><button id="refresh" class="sm">检测状态</button></h1>
+<div class="box">
+  <div><span class="k">下一轮：</span><span id="next">—</span></div>
+  <div><span class="k">上一轮：</span><span id="last">还没有</span></div>
+  <div id="diag" class="k" style="font-size:12px;margin-top:4px">点右上角「检测状态」查看待采清单与登录</div>
+  <div id="state-row" class="row hidden" style="margin:6px 0 0;align-items:center">
+    <span id="state" style="flex:1;font-size:12px"></span>
+    <button id="stop" class="sm danger">停止/重置</button>
+  </div>
+</div>
+<div id="resume-box" class="box warn hidden">
+  <div id="resume-text" style="font-size:12px;margin-bottom:6px"></div>
+  <div class="row" style="margin:0"><button id="resume">继续上次未完成</button><button id="clear-resume" class="sm">忽略</button></div>
+</div>
 <div class="row"><button id="try1">试采1个商品</button><button id="all">现在采一轮</button></div>
+<section class="box" aria-label="即时检测当前商品页">
+  <button id="inspect">检测当前商品页（不限活动期）</button>
+  <div id="inspect-result" class="k">打开任意天猫/淘宝商品页后点击，核对数据与SKU价格</div>
+</section>
 <section class="box" aria-label="试读店铺销量榜">
-<label for="shop-url">店铺首页链接</label>
-<input id="shop-url" type="url" placeholder="https://shop68491548.taobao.com/" autocomplete="off" spellcheck="false">
-<label for="shop-keyword">店内搜索词（留空读全店）</label>
-<input id="shop-keyword" type="search" placeholder="例如：净水器" autocomplete="off">
-<button id="shop-read">试读店铺榜单</button>
-<div id="shop-result" role="status" aria-live="polite">尚未试读</div>
+  <label for="shop-url">店铺首页链接</label>
+  <input id="shop-url" type="url" placeholder="https://shop68491548.taobao.com/" autocomplete="off" spellcheck="false">
+  <label for="shop-keyword">店内搜索词（留空读全店）</label>
+  <input id="shop-keyword" type="search" placeholder="例如：净水器" autocomplete="off">
+  <button id="shop-read">试读店铺榜单</button>
+  <div id="shop-result" role="status" aria-live="polite">尚未试读</div>
 </section>
 <div class="k">最近记录</div><div id="logs">—</div>
 </main><script src="popup.js"></script></body></html>
