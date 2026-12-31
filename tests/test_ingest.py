@@ -76,6 +76,17 @@ class IngestTest(unittest.TestCase):
         p.update(kw)
         return p
 
+    def test_numeric_fen_and_private_components(self):
+        page = res()
+        page['skuBase']['skus'] = [{'skuId': 's'}]
+        page['skuCore'] = {'sku2info': {'s': {'subPrice': {'priceMoney': 35500}}}}
+        page['componentsVO']['nested'] = [{'getAddressList': ['private'], 'deliveryVO': 'private',
+                                           'headAtmosphereBeltVO': 'private', 'ok': 1}]
+        self.ing.item(self.ok_item(res=page))
+        d = self.root / 'full' / RUN / 'w001'
+        self.assertEqual(json.loads((d / 'components.json').read_text())['nested'], [{'ok': 1}])
+        self.assertEqual(json.loads((d / 'observation.json').read_text())['observation']['skus'][0]['sub_price']['fen'], 35500)
+
     def test_watchlist_only_returns_link_fields(self):
         self.assertEqual(self.ing.watchlist(), ROWS)
 

@@ -259,7 +259,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:var(--r-md);paddi
   <aside class="side">
     <div class="brand"><b>竞品监测</b><span>大促价格与活动跟踪</span></div>
     <nav class="nav" id="nav" aria-label="主导航"></nav>
-    <div class="side-foot">淘宝账号：<b id="acct-state">—</b><br>下一轮采集：<b id="next-run">—</b></div>
+    <div class="side-foot">淘宝账号：<b id="acct-state">—</b><br>下次排期检查：<b id="next-run">—</b></div>
   </aside>
   <div class="main">
     <header class="top">
@@ -365,7 +365,7 @@ const RV = () => LIVE && !ORG ? (D.reviewed || {}) : S.reviews;
 const pendingReviews = () => D.reviews.filter(r => !RV()[r.sha]);
 const latest = sku => sku.obs[sku.obs.length-1];
 // 商品封面：先用规格图，没有规格图（多层规格常见）就用第一张主图
-const coverOf = p => p.skus.find(s => s.image)?.image || p.galleries?.[0]?.images?.[0] || null;
+const coverOf = p => 'cover' in p ? p.cover : p.galleries?.at(-1)?.images?.[0] || p.skus.find(s => s.image)?.image || null;
 const minPrice = p => { const v = p.skus.map(s => latest(s).displayed).filter(x => x != null); return v.length ? Math.min(...v) : null; };
 
 /* 导航：按产品思维V9，聚合视角在上，核心对象展开，流水单列，治理在底部 */
@@ -392,19 +392,19 @@ function renderNav(route){
   }
   const items = ORG ? [['总览'],['dashboard','活动复盘','home'],['review','待审核','check',n],
     ['监测'],['shops','竞品店铺','store'],['products','商品','box'],['changes','变化记录','pulse'],['batches','采集记录','list'],
-    ['设置'],['settings/campaigns','活动期','flag'],['settings/brands','品牌管理','tag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志','users']] : [['总览'],['dashboard','活动复盘','home'],['review','待审核','check',n],
+    ['设置'],['settings/campaigns','活动期','flag'],['settings/brands','品牌管理','tag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志（演示）','users']] : [['总览'],['dashboard','活动复盘','home'],['review','待审核','check',n],
     ['监测'],['campaigns','监测活动','flag'],['products','商品','box'],['changes','变化记录','pulse'],['batches','采集记录','list'],
-    ['设置'],['settings/campaigns','分组与代表规格','tag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志','users']];
+    ['设置'],['settings/campaigns','分组与代表规格','tag'],['settings/collect','采集设置','gear'],['settings/account','淘宝账号','key'],['settings/members','成员与日志（演示）','users']];
   document.getElementById('nav').innerHTML = items.map(it => it.length===1 ? `<h6>${it[0]}</h6>` :
     `<a href="#/${it[0]}" class="${route.startsWith(it[0]) ? 'on':''}" ${route.startsWith(it[0])?'aria-current="page"':''}>${ico(it[2])}${it[1]}${it[3]?`<span class="badge">${it[3]}</span>`:''}</a>`).join('');
-  document.getElementById('acct-state').textContent = S.account.status;
+  document.getElementById('acct-state').textContent = LIVE ? '请在采集电脑确认' : S.account.status;
   document.getElementById('next-run').textContent = nextRun();
   const u = USERS[S.user]; document.getElementById('av').textContent = u.av; document.getElementById('uname').textContent = `${u.name}（${u.role}）`;
 }
 function nextRun(){
   const now = new Date(); const bj = new Date(now.getTime() + (now.getTimezoneOffset()+480)*60000);
   const cur = bj.getHours()*60 + bj.getMinutes();
-  const mins = S.settings.slots.map(s => { const [h,m] = s.split(':'); return +h*60 + +m; }).sort((a,b)=>a-b);
+  const mins = (LIVE ? ['00:30','12:00','20:30'] : S.settings.slots).map(s => { const [h,m] = s.split(':'); return +h*60 + +m; }).sort((a,b)=>a-b);
   const nx = mins.find(m => m > cur) ?? mins[0]; const p = n => String(n).padStart(2,'0');
   return `${mins.find(m=>m>cur)==null?'明天 ':'今天 '}${p(Math.floor(nx/60))}:${p(nx%60)}（北京）`;
 }
@@ -429,8 +429,8 @@ function statusBar(){
   const miss = ps.filter(p => p.status==='active' && !p.collected).length;
   const st = !b ? ['idle','还没有采集过'] : b.status==='running' ? ['info',`正在采集，${fmtT(b.time)} 开始`]
     : b.status==='done' ? ['ok',`最近一轮采集 ${fmtT(b.time)} 完成`] : ['bad',`最近一轮采集 ${fmtT(b.time)} 没采全：${esc(b.note||'')}`];
-  return `<div class="statusbar fade"><a class="pill ${st[0]}" href="#/batches">${st[1]}</a><span class="pill idle">监测中 ${ps.filter(p=>p.status==='active').length} 个商品</span>
-    ${miss ? `<a class="pill warn" href="#/products">${miss} 个商品还没采到数据</a>` : ''}${n ? `<a class="pill warn" href="#/review">${n} 张主图识别等你审核</a>` : ''}<span class="pill idle">下一轮 ${nextRun()}</span></div>`;
+  return `<div class="statusbar fade"><a class="pill ${st[0]}" href="#/batches">${st[1]}</a><span class="pill idle">未暂停 ${ps.filter(p=>p.status==='active').length} 个商品</span>
+    ${miss ? `<a class="pill warn" href="#/products">${miss} 个商品还没采到数据</a>` : ''}${n ? `<a class="pill warn" href="#/review">${n} 张主图识别等你审核</a>` : ''}<span class="pill idle">下次排期检查 ${nextRun()}</span></div>`;
 }
 pages.dashboard = () => {
   const {c, g, cs, data, groups, camp, rows} = dashPick();
@@ -442,7 +442,9 @@ pages.dashboard = () => {
   if (LIVE && !cs.length) notes.push('还没有监测活动，现在显示的是全部采集数据。<a href="#/campaigns/new">去建一个活动</a>，锁定店铺或商品并填上日期，扩展会按活动采集，这里会算出活动前价格、活动期最低价和降幅。');
   if (ORG && !rows.length) notes.push(`「${esc(curBrand()==='*'?'全部品牌':brandName(curBrand()))}」下面还没有采到数据的商品。<a href="#/shops">去竞品店铺</a>添加店铺和商品。`);
   if (LIVE && !ORG && !groups.some(Boolean) && rows.length > 1) notes.push('商品还没有分竞品组，不同品类现在混在一张表里。<a href="#/settings/campaigns">去分组</a>后可以按组查看。');
-  if (camp && rows.length && rows.every(r => !r.baseline)) notes.push(`「${esc(camp.name)}」开始前没有采集过这些商品，所以算不出活动前价格和降幅。下一场活动要在开始前一两周就把商品加进来。`);
+  if (camp && rows.length && rows.every(r => !r.baseline)) notes.push(`「${esc(camp.name)}」开始前没有采到代表规格的显示价，所以算不出活动前价格和降幅。下一场活动要在开始前一两周就把商品加进来。`);
+  const gaps = rows.filter(r => r.priced_runs < r.total_runs);
+  if (gaps.length) notes.push(`有 ${gaps.length} 个商品的代表规格存在缺价。最低价仅统计已采到的显示价，末轮缺价会留空。点日历查看各轮截图。`);
   if (data.days.length && data.days.length < 3) notes.push(`这个范围内只采到 ${data.days.length} 天的数据，日历要多采几天才能看出各家的节奏。`);
   return head('活动复盘', camp ? `${esc(camp.name)}：${camp.start} 到 ${camp.end}` : '全部采集数据', right) + statusBar() +
     (notes.length ? `<div class="note fade" style="margin-bottom:16px">${notes.map(x => `<div>${x}</div>`).join('')}</div>` : '') + `
@@ -454,16 +456,17 @@ function recapTable(rows, camp){
   if (!rows.length) return '<div class="empty">这个范围内没有采到数据</div>';
   const tags = (list, cls, max) => list.slice(0,max).map(x => `<span class="tag ${cls}" title="${esc(x)}">${esc(x)}</span>`).join('') +
     (list.length > max ? `<span class="tag" title="${esc(list.slice(max).join('；'))}">还有 ${list.length-max} 条</span>` : '');
-  return `<div class="tbl-wrap"><table class="rc"><thead><tr><th>商品</th>${camp?'<th class="r">活动前价格</th>':''}<th class="r">${camp?'活动期最低':'期间最低'}</th>${camp?'<th class="r">最大降幅</th>':''}<th class="r">最近一次</th><th>页面上的优惠</th><th>主图上写的机制</th><th>变动次数</th></tr></thead><tbody>${rows.map(r => {
+  return `<div class="tbl-wrap"><table class="rc"><thead><tr><th>商品</th>${camp?'<th class="r">活动前价格</th>':''}<th class="r">${camp?'活动期最低':'期间最低'}</th>${camp?'<th class="r">最大降幅</th>':''}<th class="r">末轮显示价</th><th>页面上的优惠</th><th>主图上写的机制</th><th>变动次数</th></tr></thead><tbody>${rows.map(r => {
     const now = r.now || {}, low = r.low || {}, pct = now.price != null && now.before ? Math.round(now.price / now.before * 100) : null;
     return `<tr class="click" data-go="#/products/${r.id}"><td><div class="cell-prod">${r.cover ? `<img class="thumb" src="${IMG[r.cover]}" alt="">` : '<div class="thumb ph">无图</div>'}
       <div><div class="t">${esc(r.title)}</div><div class="muted sm">${esc(r.shop||'')}${r.group ? ' · ' + esc(r.group) : ''}</div>
-      <div class="sm t2 t-clip" style="max-width:360px">代表规格：${esc(r.rep.name)}${r.rep.auto ? '<span class="muted">（自动选的最低价）</span>' : ''}</div></div></div></td>
-      ${camp ? `<td class="r">${r.baseline ? `<div class="num">${yuan(r.baseline.price)}</div><div class="muted sm num">${fmtT(r.baseline.time)}</div>` : '<span class="muted sm">活动前没采到</span>'}</td>` : ''}
-      <td class="r"><div class="num"><b>${yuan(low.price)}</b></div><div class="muted sm num">${low.time ? fmtT(low.time) : ''}</div></td>
+      <div class="sm t2 t-clip" style="max-width:360px">代表规格：${esc(r.rep.name)}${r.rep.auto && r.low ? '<span class="muted">（自动选的最低价）</span>' : ''}</div></div></div></td>
+      ${camp ? `<td class="r">${r.baseline ? `<div class="num">${yuan(r.baseline.price)}</div><div class="muted sm">${esc(r.baseline.label)}</div><div class="muted sm num">${fmtT(r.baseline.time)}</div>` : '<span class="muted sm">活动前没采到</span>'}</td>` : ''}
+      <td class="r"><div class="num"><b>${yuan(low.price)}</b></div><div class="muted sm">${esc(low.label)}</div><div class="muted sm num">${low.time ? fmtT(low.time) : ''}</div></td>
       ${camp ? `<td class="r">${r.drop == null ? '<span class="muted">—</span>' : `<span class="delta ${r.drop>0?'down':r.drop<0?'up':''}">${r.drop>0?'降':r.drop<0?'涨':''}${yuan(Math.abs(r.drop))}</span><div class="muted sm num">${Math.abs(r.drop_pct)}%</div>`}</td>` : ''}
-      <td class="r"><div class="num">${yuan(now.price)}</div><div class="muted sm" style="white-space:nowrap">${esc(now.label||'')}${pct ? `，优惠前${yuan(now.before)}的${pct}%` : ''}</div></td>
-      <td style="min-width:230px;max-width:420px">${tags(r.used, 'applied', 4) || '<span class="muted sm">页面上没有优惠</span>'}</td>
+      <td class="r"><div class="num">${now.price == null ? '未采到' : yuan(now.price)}</div>
+      ${r.last_time ? `<div class="muted sm num">${fmtT(r.last_time)}</div><span class="pill ${r.priced_runs < r.total_runs ? 'warn':'ok'}">有价 ${r.priced_runs}/${r.total_runs} 轮</span>` : ''}<div class="muted sm" style="white-space:nowrap">${esc(now.label||'')}${pct ? `，优惠前${yuan(now.before)}的${pct}%` : ''}</div></td>
+      <td style="min-width:230px;max-width:420px">${tags(r.used, 'applied', 4) || '<span class="muted sm">未记录到页面优惠</span>'}</td>
       <td>${r.image_mechs.length ? `<div class="clamp" title="${esc(r.image_mechs.join('\n'))}">${esc(r.image_mechs.join('；'))}</div>` : '<span class="muted sm">没有，或还没审核</span>'}</td>
       <td class="sm t2" style="white-space:nowrap">玩法 ${r.promo_changes} 次<br>主图 ${r.cover_changes} 次</td></tr>`; }).join('')}</tbody></table></div>`;
 }
@@ -485,7 +488,7 @@ function cellModal(pid, d){
   const r = dashPick().rows.find(x => x.id === pid), x = r && r.days[d]; if (!x) return;
   const m = modal(`${esc(r.title.slice(0,22))} · ${d}`, x.runs.map(u => `<div class="run"><div class="run-h"><b class="num">${fmtT(u.time)}</b>
     <span>${u.price == null ? '<span class="muted">这次没采到代表规格的价格</span>' : `${esc(u.label||'')} <b class="num">${yuan(u.price)}</b>`}${u.before != null ? ` <span class="muted sm">优惠前 ${yuan(u.before)}</span>` : ''}</span></div>
-    <div>${u.offers.map(o => `<span class="tag ${o.state}">${STATE[o.state] ? STATE[o.state] + ' ' : ''}${esc(o.label)}</span>`).join('') || (u.pv != null && u.pv < 3 ? '<span class="muted sm">没采到优惠：这一轮还在用旧的优惠识别规则，会漏采，以截图为准</span>' : '<span class="muted sm">页面上没有优惠</span>')}</div>
+    <div>${u.offers.map(o => `<span class="tag ${o.state}">${STATE[o.state] ? STATE[o.state] + ' ' : ''}${esc(o.label)}</span>`).join('') || (u.pv != null && u.pv < 3 ? '<span class="muted sm">没采到优惠：这一轮还在用旧的优惠识别规则，会漏采，以截图为准</span>' : '<span class="muted sm">未记录到页面优惠</span>')}</div>
     ${u.pv != null && u.pv < 3 && u.offers.length ? '<div class="muted sm" style="margin-top:4px">这一轮还在用旧的优惠识别规则，可能有漏采</div>' : ''}
     ${u.shot ? `<img class="run-shot" src="${u.shot}" data-zoom-url="${u.shot}" alt="首屏截图" loading="lazy">` : ''}</div>`).join(''));
   m.querySelector('.modal').style.width = 'min(820px,calc(100vw - 32px))';
@@ -516,13 +519,13 @@ function changeTable(rows, compact){
 }
 
 function productTable(ps, empty){
-  return ps.length ? `<div class="tbl-wrap"><table><thead><tr><th>商品</th><th>店铺</th><th class="r">规格数</th><th class="r">最低补贴后价</th><th>最近采集</th><th>状态</th><th class="r">操作</th></tr></thead><tbody>${
+  return ps.length ? `<div class="tbl-wrap"><table><thead><tr><th>商品</th><th>店铺</th><th class="r">规格数</th><th class="r">最低页面显示价</th><th>最近采集</th><th>状态</th><th class="r">操作</th></tr></thead><tbody>${
     ps.map(p => { const img = coverOf(p);
       return `<tr class="click" data-go="#/products/${p.id}"><td><div class="cell-prod">${img?`<img class="thumb" src="${IMG[img]}" alt="">`:'<div class="thumb ph">待采</div>'}
         <div><div class="t">${esc(p.title || '标题待首次采集')}</div><div class="muted sm num">ID ${p.id}${ORG && curBrand()==='*' && p.brands ? ' · ' + esc(p.brands.map(brandName).join('、')) : ''}</div></div></div></td>
         <td style="white-space:nowrap">${ORG && p.shopId ? `<a class="prod-link" href="#/shops/${p.shopId}">${esc(p.shop)}</a>` : esc(p.shop || (ORG ? '待识别' : '—'))}</td><td class="r num">${p.sku_total || p.skus.length || '—'}</td><td class="r num">${yuan(minPrice(p))}</td>
         <td class="num t2">${p.last ? fmtT(p.last) : '—'}</td>
-        <td>${p.status==='paused' ? '<span class="pill idle">已暂停</span>' : p.collected ? '<span class="pill ok">监测中</span>' : '<span class="pill warn">待首次采集</span>'}</td>
+        <td>${p.status==='paused' ? '<span class="pill idle">已暂停</span>' : p.collected ? '<span class="pill ok">已采过</span>' : '<span class="pill warn">待首次采集</span>'}</td>
         <td class="r" style="white-space:nowrap"><button class="btn sm" data-act="toggle" data-id="${p.id}">${p.status==='paused'?'恢复':'暂停'}</button>${ORG?`<button class="btn sm danger" data-act="unwatch" data-id="${p.id}" style="margin-left:6px">移除</button>`:''}</td></tr>`; }).join('')}</tbody></table></div>`
     : `<div class="empty">${empty}</div>`;
 }
@@ -530,20 +533,20 @@ pages.products = (_, q={}) => {
   const ps = products().filter(p => (!q.kw || (p.title||'').includes(q.kw) || p.id.includes(q.kw)) && (!q.st || q.st===p.status) && (!q.shop || p.shopId===q.shop))
     .sort((a,b) => b.collected - a.collected);
   const shopOpts = ORG ? [...new Map(products().filter(p => p.shopId).map(p => [p.shopId, p.shop])).entries()] : [];
-  return head('商品', ORG ? '当前品牌在盯的商品；同一个商品被几个品牌同时盯着，也只采一次' : '监测入口清单：每个链接每天按采集时间点自动采集', `${ORG?'':'<button class="btn" data-act="import">批量导入</button>'}<button class="btn primary" data-act="add">＋ 添加商品</button>`) + `
+  return head('商品', ORG ? '当前品牌在盯的商品；同一个商品被几个品牌同时盯着，也只采一次' : '商品登记表 · 在「监测活动」中选中商品后才会按排期采集', `${ORG?'':'<button class="btn" data-act="import">批量导入</button>'}<button class="btn primary" data-act="add">＋ 添加商品</button>`) + `
   <section class="card fade"><div class="toolbar">
     <input class="input" id="kw" placeholder="搜商品名或商品ID" value="${esc(q.kw||'')}" style="width:240px" aria-label="搜索商品">
     <select class="select" id="st" aria-label="按状态筛选"><option value="">全部状态</option><option value="active" ${q.st==='active'?'selected':''}>监测中</option><option value="paused" ${q.st==='paused'?'selected':''}>已暂停</option></select>
     ${ORG ? `<select class="select" id="shopf" aria-label="按店铺筛选"><option value="">全部店铺</option>${shopOpts.map(([id, n]) => `<option value="${id}" ${q.shop===id?'selected':''}>${esc(n)}</option>`).join('')}</select>` : ''}
     <div style="flex:1"></div><span class="muted sm">共 ${ps.length} 个</span></div>
-  ${productTable(ps, '没有匹配的商品，点右上角添加商品，粘贴商品链接就能开始监测')}</section>`;
+  ${productTable(ps, '没有匹配的商品，点右上角添加商品，登记后再加入监测活动')}</section>`;
 };
 pages.product = id => {
   const p = products().find(x => x.id === id);
   if (!p) return head('商品不存在') + '<div class="card empty">这个商品不在监测清单里</div>';
   const back = `<a class="btn sm" href="#/products">返回商品列表</a>`;
   if (!p.collected) return head(p.title || `商品 ${p.id}`, `ID ${p.id}`, back) + `<section class="card"><div class="empty">
-    还没有采到这个商品的数据。<br>采集程序正式跑起来后，下一轮（${nextRun()}）会采它的全部规格价格、优惠和图片。</div></section>`;
+    还没有采到这个商品的数据。<br>请检查商品是否已加入<a href="#/campaigns">监测活动</a>并进入采集期。</div></section>`;
   const tab = TAB[id] || 'price', img = coverOf(p);
   const link = h => p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="prod-link" title="在天猫打开商品页">${h}</a>` : h;
   return `<div class="page-head fade"><div class="prod-head">${img ? link(`<img src="${IMG[img]}" alt="">`) : ''}
@@ -556,13 +559,13 @@ pages.product = id => {
 };
 const TAB = {};
 const PTAB = {
-  price: p => `<div class="grid g2"><section class="card"><div class="card-h"><h2>补贴后价走势</h2><div class="sp"></div><span class="muted sm">元 · 北京时间</span></div>
+  price: p => `<div class="grid g2"><section class="card"><div class="card-h"><h2>页面显示价走势</h2><div class="sp"></div><span class="muted sm">元 · 北京时间</span></div>
       <div class="card-b">${chart(p.skus)}</div></section>
-    <section class="card"><div class="card-h"><h2>各规格最新价格</h2></div><div class="tbl-wrap"><table><thead><tr><th>规格</th><th class="r">优惠前</th><th class="r">${esc(latest(p.skus[0]).displayed_label || '补贴后')}</th><th>库存</th></tr></thead><tbody>${
+    <section class="card"><div class="card-h"><h2>各规格最新价格</h2></div><div class="tbl-wrap"><table><thead><tr><th>规格</th><th class="r">优惠前</th><th class="r">页面显示价</th><th>库存</th></tr></thead><tbody>${
       p.skus.map(s => { const o = latest(s); return `<tr><td><div class="cell-prod" style="min-width:0">${s.image?`<img class="thumb" src="${IMG[s.image]}" alt="" data-zoom="${s.image}">`:''}<span>${esc(s.name)}</span></div></td>
-        <td class="r num">${yuan(o.before)}</td><td class="r num" style="font-weight:600">${yuan(o.displayed)}</td>
+        <td class="r num">${yuan(o.before)}</td><td class="r num" style="font-weight:600">${yuan(o.displayed)}<div class="muted sm">${esc(o.displayed_label)}</div></td>
         <td>${!o.stock ? '<span class="muted">—</span>' : /无货|售罄|缺货/.test(o.stock) ? `<span class="pill bad">${esc(o.stock)}</span>` : `<span class="t2 sm">${esc(o.stock)}</span>`}</td></tr>`; }).join('')}</tbody></table></div>
-      <div class="card-b"><div class="note">价格以88VIP监测账号看到的为准。优惠前价是页面写的优惠前，不等于原价；补贴后价也不等于最终成交价。</div></div></section></div>`,
+      <div class="card-b"><div class="note">价格以88VIP监测账号看到的为准。优惠前价是页面写的优惠前，不等于原价；页面显示价也不等于最终成交价。</div></div></section></div>`,
   props: p => {
     if (!p.props) return '<section class="card"><div class="empty">还没有这个商品的参数信息。11月20日以后采到的才有，下一轮采集会补上。</div></section>';
     const ch = D.changes.filter(c => c.product === p.id && c.kind.startsWith('参数变了'));
@@ -585,14 +588,14 @@ const PTAB = {
   images: p => `<section class="card"><div class="card-h"><h2>规格图</h2></div><div class="card-b"><div class="gallery">${
       p.skus.filter(s=>s.image).map(s => `<figure><img src="${IMG[s.image]}" alt="${esc(s.name)}" data-zoom="${s.image}"><figcaption>${esc(s.name)}</figcaption></figure>`).join('')}</div></div></section>
     <section class="card" style="margin-top:16px"><div class="card-h"><h2>轮播图版本</h2><div class="sp"></div><span class="muted sm">按图片文件内容比较，不看链接</span></div><div class="card-b">${
-      carousel(p.galleries[p.galleries.length-1].images) +
+      (carousel(p.galleries.at(-1)?.images) || '<div class="empty">暂无已归档的轮播图</div>') +
       p.galleries.map((g,i) => { const same = i>0 && g.images.join()===p.galleries[i-1].images.join();
-        return `<div class="version"><b class="num">${fmtT(g.time)}</b>${i===0?'<span class="pill info">第一次保存</span>':same?'<span class="pill ok">和上一次完全一样，没有换图</span>':'<span class="pill bad">和上一次不一样，换过图</span>'}</div>
+        return `<div class="version"><b class="num">${fmtT(g.time)}</b>${i===0?'<span class="pill info">第一次保存</span>':same?'<span class="pill ok">和上一次完全一样，没有换图</span>':'<span class="pill bad">归档结果不同，请核对缺图情况</span>'}</div>
         <div class="gallery small">${g.images.map((h,n) => `<figure><img src="${IMG[h]}" alt="第${n+1}张" data-zoom="${h}" data-zoom-list="${g.images.join(',')}"><figcaption>第${n+1}张</figcaption></figure>`).join('')}</div>`; }).join('')}</div></section>` + ['banner','detail'].filter(k => (p.extras||{})[k]?.length).map(k => `<section class="card" style="margin-top:16px"><div class="card-h"><h2>${k==='banner'?'活动横幅':'详情页前几张'}</h2><div class="sp"></div><span class="muted sm">最近一次采集</span></div><div class="card-b"><div class="gallery">${
       p.extras[k].map((h,n) => `<figure><img src="${IMG[h]}" alt="" data-zoom="${h}"><figcaption>第${n+1}张</figcaption></figure>`).join('')}</div></div></section>`).join(''),
-  raw: p => `<section class="card"><div class="tbl-wrap"><table><thead><tr><th>采集时间</th><th>方式</th><th>规格</th><th class="r">优惠前</th><th class="r">补贴后</th><th class="r">预计券后</th></tr></thead><tbody>${
+  raw: p => `<section class="card"><div class="tbl-wrap"><table><thead><tr><th>采集时间</th><th>方式</th><th>规格</th><th class="r">优惠前</th><th class="r">页面显示价</th><th class="r">预计券后</th></tr></thead><tbody>${
     p.skus.flatMap(s => s.obs.map(o => ({...o, name:s.name}))).sort((a,b)=>a.time.localeCompare(b.time)).map(o =>
-      `<tr><td class="num">${fmtT(o.time)}</td><td class="t2">${esc(o.method)}</td><td>${esc(o.name)}</td><td class="r num">${yuan(o.before)}</td><td class="r num">${yuan(o.displayed)}</td><td class="r num">${yuan(o.coupon)}</td></tr>`).join('')}</tbody></table></div></section>`
+      `<tr><td class="num">${fmtT(o.time)}</td><td class="t2">${esc(o.method)}</td><td>${esc(o.name)}</td><td class="r num">${yuan(o.before)}</td><td class="r num">${yuan(o.displayed)}<div class="muted sm">${esc(o.displayed_label)}</div></td><td class="r num">${yuan(o.coupon)}</td></tr>`).join('')}</tbody></table></div></section>`
 };
 function galleryMechs(p){
   const g = p.galleries?.length ? p.galleries[p.galleries.length-1].images : [];
@@ -624,16 +627,30 @@ function carGo(car, i){
 }
 function chart(skus){
   const pts = skus.flatMap(s => s.obs.map(o => ({t:+new Date(o.time), v:o.displayed}))).filter(p => p.v!=null);
+  if (!pts.length) return '<div class="empty">暂无可绘制的页面显示价</div>';
   const t0 = Math.min(...pts.map(p=>p.t)), t1 = Math.max(...pts.map(p=>p.t));
   const v0 = Math.floor(Math.min(...pts.map(p=>p.v))/50)*50, v1 = Math.ceil(Math.max(...pts.map(p=>p.v))/50)*50;
   const W=560,H=200,L=44,R=12,T=10,B=24, x=t=>L+(t-t0)/(t1-t0||1)*(W-L-R), y=v=>T+(v1-v)/(v1-v0||1)*(H-T-B);
   let g=''; for (let v=v0; v<=v1; v+=50) g += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#efede9"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#8a8d94" font-family="IBM Plex Mono,monospace">${v}</text>`;
-  const ticks = [...new Set(pts.map(p=>p.t))].sort((a,b)=>a-b).filter((t,i,a) => i===0 || x(t)-x(a[i-1]) > 48); let tx=''; ticks.forEach(t => tx +=`<text x="${x(t)}" y="${H-6}" text-anchor="middle" font-size="10" fill="#8a8d94" font-family="IBM Plex Mono,monospace">${fmtT(t).slice(6)}</text>`);
-  const lines = skus.map((s,i) => { const ps = s.obs.filter(o=>o.displayed!=null).map(o=>[x(+new Date(o.time)), y(o.displayed), o.displayed]);
-    return `<polyline fill="none" stroke="${COLORS[i]}" stroke-width="2" points="${ps.map(p=>p[0]+','+p[1]).join(' ')}"/>` +
-      ps.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="${COLORS[i]}" stroke-width="2"><title>${esc(s.name)}：${yuan(p[2])}元</title></circle>`).join(''); }).join('');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="各规格补贴后价走势">${g}${tx}${lines}</svg>
-    <div class="legend">${skus.map((s,i)=>`<span><i style="background:${COLORS[i]}"></i>${esc(s.name)}</span>`).join('')}</div>`;
+  const ticks = [];
+  for (const t of [...new Set(pts.map(p=>p.t))].sort((a,b)=>a-b)) {
+    if (!ticks.length || x(t)-x(ticks.at(-1)) > 68) ticks.push(t);
+  }
+  const tx = ticks.map(t => `<text x="${x(t)}" y="${H-6}" text-anchor="${x(t)>W-40?'end':'middle'}" font-size="10" fill="#666">${fmtT(t0).slice(0,5)===fmtT(t1).slice(0,5)?fmtT(t).slice(6):fmtT(t)}</text>`).join('');
+  const lines = skus.map((s,i) => {
+    const color = COLORS[i % COLORS.length];
+    let path = '', move = true, dots = '';
+    for (const o of s.obs) {
+      if (o.displayed == null) { move = true; continue; }
+      const cx = x(+new Date(o.time)), cy = y(o.displayed);
+      path += `${move?'M':'L'}${cx},${cy}`;
+      move = false;
+      dots += `<circle cx="${cx}" cy="${cy}" r="3.5" fill="#fff" stroke="${color}" stroke-width="2"><title>${esc(s.name)} · ${fmtT(o.time)} · ${esc(o.displayed_label)} ${yuan(o.displayed)}元</title></circle>`;
+    }
+    return (path ? `<path fill="none" stroke="${color}" stroke-width="2" d="${path}"/>` : '') + dots;
+  }).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="各规格页面显示价走势">${g}${tx}${lines}</svg>
+    <div class="legend">${skus.map((s,i)=>`<span><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(s.name)}</span>`).join('')}</div>`;
 }
 
 pages.changes = (_, q={}) => {
@@ -782,7 +799,8 @@ function knownShops(){
   (CF ? CF.shops : []).forEach(s => urls.add(s.url));
   return [...urls];
 }
-const toPayload = c => ({id: c.id, name: c.name, brand: c.brand || '', start: c.start, end: c.end, phases: c.phases,
+const toPayload = c => ({id: c.id, name: c.name, brand: c.brand || '', start: c.start, end: c.end,
+  cadence: c.cadence || 'full', core_top: c.core_top || 5, phases: c.phases,
   shops: c.shops.map(s => ({url: s.url, keyword: s.keyword, top: s.top})), links: c.links.map(l => l.url || l), excluded: c.excluded || []});
 function saveCamps(list){
   return fetch('api/campaigns', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({campaigns: list.map(toPayload)})})
@@ -822,7 +840,7 @@ pages.campaign = id => {
       <td><button class="btn sm" data-act="camp-ex" data-id="${c.id}" data-pid="${pid}">${out ? '恢复采集' : '排除'}</button></td></tr>`; };
   return head(esc(c.name), `${c.brand ? esc(c.brand) + ' · ' : ''}活动 ${c.start} 到 ${c.end}`, `<span class="pill ${STAGE[c.stage][1]}">${STAGE[c.stage][0]}</span>
     <button class="btn" data-act="camp-recap" data-id="${c.id}">看复盘</button><a class="btn" href="#/campaigns/${c.id}/edit">编辑</a><button class="btn danger" data-act="camp-delete" data-id="${c.id}">删除</button>`) +
-  `<div class="note fade" style="margin-bottom:16px">${addDays(c.start, -7)} 到 ${addDays(c.start, -1)} 每天采1轮，用来算活动前价格；${c.start} 到 ${c.end} 每天采3轮（0:30、12:00、20:30）；之后停采。${c.phases.length ? '阶段：' + c.phases.map(p => `${esc(p.name)} ${p.start.slice(5)}到${p.end.slice(5)}`).join('，') : ''}</div>
+  `<div class="note fade" style="margin-bottom:16px">${addDays(c.start, -7)} 到 ${addDays(c.start, -1)} 每天采1轮，用来算活动前价格；${c.start} 到 ${c.end} ${c.cadence === 'smart' ? `智能分层（指定商品、榜单前${c.core_top || 5}名及列表异动每轮采，其余长尾每天1轮）` : '每天采3轮（0:30、12:00、20:30）'}；之后停采。${c.phases.length ? '阶段：' + c.phases.map(p => `${esc(p.name)} ${p.start.slice(5)}到${p.end.slice(5)}`).join('，') : ''}</div>
   ${c.shops.length ? `<section class="card fade"><div class="card-h"><h2>锁定的店铺</h2><div class="sp"></div><span class="muted sm">最近7天的销量前几名</span></div>${shops}</section>` : ''}
   <section class="card fade" style="margin-top:16px"><div class="card-h"><h2>要采的商品</h2><div class="sp"></div><span class="muted sm">${c.product_ids.length} 个</span></div>
     ${c.product_ids.length || c.excluded.length ? `<div class="tbl-wrap"><table><thead><tr><th>商品</th><th>怎么进来的</th><th>最近一次采到</th><th></th></tr></thead><tbody>
@@ -835,7 +853,10 @@ const pastedLinks = () => (CF.paste || '').split(/\s+/).filter(idOf);
 function readCF(){
   const f = document.getElementById('cf'); if (!f) return;
   const v = id => f.querySelector('#' + id).value.trim();
-  Object.assign(CF, {name: v('cf-name'), brand: v('cf-brand'), start: v('cf-start'), end: v('cf-end'), paste: f.querySelector('#cf-paste').value});
+  Object.assign(CF, {name: v('cf-name'), brand: v('cf-brand'), start: v('cf-start'), end: v('cf-end'),
+    cadence: f.querySelector('#cf-cadence')?.value || 'full',
+    core_top: +(f.querySelector('#cf-core-top')?.value || 5),
+    paste: f.querySelector('#cf-paste').value});
   f.querySelectorAll('[data-ph]').forEach(el => { CF.phases[+el.dataset.j][el.dataset.ph] = el.value.trim(); });
   f.querySelectorAll('[data-shop]').forEach(el => { CF.shops[+el.dataset.i][el.dataset.shop] = el.dataset.shop === 'top' ? +el.value : el.value.trim(); });
 }
@@ -843,13 +864,15 @@ function readCF(){
 const cfDateHint = () => CF.start ? `${addDays(CF.start, -7)} 起每天采1轮，活动期内每天采3轮，活动结束后停采` : '活动开始前7天起每天采1轮，用来算活动前价格；活动期内每天采3轮';
 function cfEstimate(){
   const est = CF.shops.reduce((n, s) => n + s.top, 0) + CF.links.length + pastedLinks().length;
-  return `每轮大约 ${est} 个商品，约 ${Math.ceil(est * 45 / 60)} 分钟；榜单每天会补进新进榜的商品，实际会多一些。${est > 40 ? '<b>商品偏多，打开的页面越多越容易弹滑块，建议少锁几家店或把前几名调小。</b>' : ''}`;
+  const smart = CF.cadence === 'smart';
+  const perRound = smart ? CF.shops.reduce((n, s) => n + Math.min(s.top, CF.core_top || 5), 0) + CF.links.length + pastedLinks().length : est;
+  return `共约 ${est} 个商品${smart ? `（智能分层下常规每轮约 ${perRound} 个核心+列表异动，长尾每日1轮）` : ''}，每轮约 ${Math.ceil(perRound * 25 / 60)} 分钟；榜单每天会补进新进榜的商品。${perRound > 40 ? '<b>单轮商品偏多，建议开启智能分层或调小前几名，扩展会自动按微批次分段休眠。</b>' : ''}`;
 }
 function campForm(id){
   const src = id && (D.campaigns || []).find(c => c.id === id);
   if (id && !src) return pages.campaign(id);
-  if (!CF) CF = src ? {...JSON.parse(JSON.stringify(src)), links: src.links.map(l => l.url), paste: ''}
-    : {id: '', name: '', brand: '', start: '', end: '', phases: [], shops: [], links: [], excluded: [], paste: ''};
+  if (!CF) CF = src ? {...JSON.parse(JSON.stringify(src)), cadence: src.cadence || 'full', core_top: src.core_top || 5, links: src.links.map(l => l.url), paste: ''}
+    : {id: '', name: '', brand: '', start: '', end: '', cadence: 'smart', core_top: 5, phases: [], shops: [], links: [], excluded: [], paste: ''};
   const brands = [...new Set((D.campaigns || []).map(c => c.brand).filter(Boolean))];
   const linked = new Set(CF.links.map(idOf)), titled = D.products.filter(p => p.title);
   // 粘贴进来、还没采到标题的商品也要列出来，不然编辑时取消不了
@@ -863,6 +886,10 @@ function campForm(id){
     <datalist id="cf-brands">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
   <div class="field"><label>活动日期</label><div class="camp-row"><label>开始<input class="input num" type="date" id="cf-start" value="${CF.start}"></label><label>结束<input class="input num" type="date" id="cf-end" value="${CF.end}"></label></div>
     <div class="hint" id="cf-date-hint">${cfDateHint()}</div></div>
+  <div class="field"><label>采集策略</label><div class="camp-row">
+    <select class="select" id="cf-cadence"><option value="smart" ${CF.cadence === 'smart' ? 'selected' : ''}>智能分层（核心+列表异动每轮采，长尾每日1轮）</option><option value="full" ${CF.cadence !== 'smart' ? 'selected' : ''}>每轮全采（全部商品每天3轮）</option></select>
+    <label>榜单核心前几名<select class="select" id="cf-core-top">${[5, 10, 20].map(n => `<option value="${n}" ${(CF.core_top || 5) === n ? 'selected' : ''}>前${n}名</option>`).join('')}</select></label>
+  </div><div class="hint">大批量盯店推荐智能分层：列表页价变/新进榜会自动触发进详情页，兼顾速度与账号安全</div></div>
   <div class="field"><label>阶段（可不加）</label><div class="chips" style="margin-bottom:8px">${PHASE_PRESETS.map(n => `<button class="btn sm" data-act="cf-phase" data-v="${n}">＋ ${n}</button>`).join('')}</div>
     ${CF.phases.map((ph, j) => `<div class="camp-row phase"><label>阶段<input class="input" data-ph="name" data-j="${j}" maxlength="12" value="${esc(ph.name)}" style="width:110px"></label>
       <label>开始<input class="input num" type="date" data-ph="start" data-j="${j}" value="${ph.start}"></label><label>结束<input class="input num" type="date" data-ph="end" data-j="${j}" value="${ph.end}"></label>
@@ -908,7 +935,13 @@ pages['settings/campaigns'] = () => {
           `<option value="${esc(k.id)}" ${(k.sku_ids||[k.id]).includes(p.main_sku)?'selected':''}>${esc(k.name)} · ${yuan(latest(k).displayed)}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div>
     <datalist id="group-list">${groups.map(x => `<option value="${esc(x)}">`).join('')}</datalist></section>`;
 };
-pages['settings/collect'] = () => head('采集设置', '对所有监测商品生效') + `<section class="card fade"><div class="card-b"><form class="form" id="f-collect">
+pages['settings/collect'] = () => LIVE && !ORG ? head('采集设置', '北京时间 · 由采集电脑上的扩展执行') +
+  `<section class="card"><div class="card-b">活动前 7 天每天采一次，活动期内每天 00:30、12:00、20:30 按策略采集（智能分层默认核心/前5/列表异动每轮采，长尾每日1轮）。无活动时定时不采，但插件支持随时手动「试采1个商品」。<p><a href="#/campaigns">管理监测活动</a></p></div></section>` +
+  `<section class="card" style="margin-top:16px"><div class="card-h"><h2>采集节点与任务队列</h2><div class="sp"></div><span class="muted sm">多机协同按 account_id 隔离</span></div>${
+    (D?.agents||[]).length ? `<div class="tbl-wrap"><table><thead><tr><th>节点</th><th>账号标识</th><th>扩展版本</th><th>最近事件</th><th>最近心跳</th></tr></thead><tbody>${
+      (D?.agents||[]).map(a => `<tr><td><b>${esc(a.agent)}</b></td><td class="num">${esc(a.account_id||'—')}</td><td class="num">${esc(a.version||'—')}</td><td class="sm t2">${esc(a.event)} ${esc(a.detail||'')}</td><td class="num sm">${fmtT(a.last_seen)}</td></tr>`).join('')
+    }</tbody></table></div>` : '<div class="empty">还没有节点心跳记录（更新到扩展 0.4.0 后自动上报）</div>'
+  }</section>` : head('采集设置', '对所有监测商品生效') + `<section class="card fade"><div class="card-b"><form class="form" id="f-collect">
   <div class="field"><label>采集时间点（北京时间，每天最多3次）</label><div class="slots">${[0,1,2].map(i=>`<input class="input num" type="time" name="slot" value="${S.settings.slots[i]||''}" aria-label="第${i+1}个时间点">`).join('')}</div>
     <div class="hint">大促常在晚上8点开卖、零点换价，建议卡在这两个时间之后</div><div class="err" id="slot-err" hidden></div></div>
   <label class="switch"><input type="checkbox" name="detail" ${S.settings.detail?'checked':''}>采集详情页图片，取前 <input class="input num" name="detailN" type="number" min="1" max="10" value="${S.settings.detailN}" style="width:64px"> 张</label>
@@ -917,7 +950,8 @@ pages['settings/collect'] = () => head('采集设置', '对所有监测商品生
     <div class="hint">单价按9张实测图片的平均值算，正式价格看阿里云账单</div></div>
   <div class="field"><label for="retry">失败自动重试次数</label><input class="input num" id="retry" name="retry" type="number" min="0" max="5" value="${S.settings.retry}" style="width:80px"></div>
   <div><button class="btn primary" type="submit">保存设置</button></div></form></div></section>`;
-pages['settings/account'] = () => head('淘宝账号', '采集用的88VIP账号，价格都以它看到的为准') + `<section class="card fade"><div class="card-b"><form class="form" id="f-acct">
+pages['settings/account'] = () => LIVE && !ORG ? head('淘宝账号', '登录状态请在采集电脑确认') +
+  '<section class="card"><div class="card-b">请在装有扩展的 Chrome 中登录指定的 88VIP 账号。遇到登录或验证提示时，本轮采集会停止。由本人完成验证后再补采。请勿在网页粘贴 Cookie。<p><a href="#/batches">查看采集记录</a></p></div></section>' : head('淘宝账号', '采集用的88VIP账号，价格都以它看到的为准') + `<section class="card fade"><div class="card-b"><form class="form" id="f-acct">
   <div class="grid" style="grid-template-columns:repeat(3,1fr)">${kpi('账号别名', esc(S.account.alias), S.account.vip)}${kpi('登录状态', S.account.status, S.account.updated?'Cookie更新于 '+fmtT(S.account.updated):'Cookie还没在后台更新过')}${kpi('登录方式', 'Cookie', '扫码登录作为备用')}</div>
   ${ownerOnly()}
   <div class="field"><label for="ck">粘贴新的Cookie</label><textarea id="ck" rows="4" placeholder="从浏览器里复制的Cookie，保存后加密存储，页面上不再显示" ${S.user!=='owner'?'disabled':''}></textarea>
@@ -970,7 +1004,7 @@ function addModal(shopId){
         api('products', {links: m.querySelector('#links').value}).then(async res => {
           m.querySelector('#parsed').innerHTML = res.results.map(r => `<div class="parse-row"><span class="pill ${r.ok?'ok':'bad'}">${esc(r.msg)}</span><span class="num t2">${esc(r.input)}</span></div>`).join('');
           const n = res.results.filter(r=>r.ok).length; btn.disabled = false; btn.textContent = '添加';
-          if (n) { await reload(); route(); toast(`已添加 ${n} 个商品，下一轮定时采集（${nextRun()}）时会采`); }
+          if (n) { await reload(); route(); toast(`已登记 ${n} 个商品，请到「监测活动」中选中它们`); }
         }).catch(() => { btn.disabled = false; btn.textContent = '添加'; toast('添加失败，服务器没有响应'); });
         return false; }
       const rows = parseLinks(m.querySelector('#links').value).filter(r=>r.ok);
@@ -1012,10 +1046,10 @@ function route(){
     crumb = `<a href="#/campaigns">监测活动</a> / <b>${parts[1]==='new' ? '新建' : esc(c ? c.name : '活动')}${parts[2]==='edit' ? ' / 编辑' : ''}</b>`; }
   else { const key = parts[0]==='settings' ? path : parts[0]; html = (pages[key]||pages.dashboard)(null, q);
     crumb = `<b>${({dashboard:'活动复盘',shops:'竞品店铺','settings/brands':'设置 / 品牌管理','settings/campaigns':ORG?'设置 / 活动期':'设置 / 分组与代表规格',campaigns:'监测活动',products:'商品',changes:'变化记录',batches:'采集记录','settings/collect':'设置 / 采集设置','settings/account':'设置 / 淘宝账号','settings/members':'设置 / 成员与日志'})[key]||'活动复盘'}</b>`; }
-  if (!S.friendOn && S.user==='member') { html = head('账号已停用', '') + '<div class="card empty">你的账号已被所有者停用，联系所有者恢复</div>'; }
+  if (!LIVE && !S.friendOn && S.user==='member') { html = head('账号已停用', '') + '<div class="card empty">你的账号已被所有者停用，联系所有者恢复</div>'; }
   document.getElementById('page').innerHTML = html; document.getElementById('crumb').innerHTML = crumb; renderNav(path);
 }
-window.addEventListener('hashchange', async () => { EDIT = null; CAMP_EDIT = null; CF = null; if (LIVE) { try { await reload(); } catch {} } route(); window.scrollTo(0,0); });
+window.addEventListener('hashchange', async () => { EDIT = null; CAMP_EDIT = null; CF = null; if (LIVE) { try { await reload(); } catch { toast('刷新失败，当前仍显示上次读取的数据'); } } route(); window.scrollTo(0,0); });
 document.addEventListener('click', e => {
   const st = e.target.closest('[data-car-step]'); if (st) { const car = st.closest('.car'); carGo(car, +car.dataset.i + +st.dataset.carStep); return; }
   const gt = e.target.closest('[data-car-go]'); if (gt) { carGo(gt.closest('.car'), +gt.dataset.carGo); return; }
@@ -1142,13 +1176,13 @@ document.getElementById('reset').addEventListener('click', () => { S = initState
 (async () => {
   if (LIVE) {
     document.querySelector('.demo-tag').textContent = ORG ? '品牌层级演示' : '服务器实时数据';
-    document.querySelector('.demo-tag').title = ORG ? '商品、价格、图片是服务器真实采集的数据；品牌、店铺、添加暂停商品、审核这些操作只存在你的浏览器里，不影响正式网页和每天的采集' : '商品、价格、图片来自服务器上的定时采集；审核、设置、成员页的操作暂时只存在你的浏览器里';
+    document.querySelector('.demo-tag').title = ORG ? '商品、价格、图片是服务器真实采集的数据；品牌、店铺、添加暂停商品、审核这些操作只存在你的浏览器里，不影响正式网页和每天的采集' : '商品、价格、图片来自服务器上的定时采集；成员与日志为本地演示';
     if (ORG) document.title = '竞品监测 · 品牌层级演示';
     try { await reload(); } catch { document.getElementById('page').innerHTML = '<div class="card empty">连不上服务器后台，请稍后刷新</div>'; return; }
     setInterval(async () => {
       const h = location.hash;
       const editing = h.startsWith('#/settings') || h.startsWith('#/review/') || /^#\/campaigns\/(new|[^/]+\/edit)/.test(h) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
-      if (!document.hidden && !document.querySelector('.mask') && !editing) { try { await reload(); route(); } catch {} }
+      if (!document.hidden && !document.querySelector('.mask') && !editing) { try { await reload(); route(); } catch { toast('刷新失败，当前仍显示上次读取的数据'); } }
     }, 120000);
   }
   route();

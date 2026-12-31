@@ -178,8 +178,9 @@ def change_rows(caps):
                 o = old.get(sid)
                 if not o:
                     add('规格新增', sid, None, s['sku_name'])
-                elif o['has_price'] and s['has_price'] and any(
-                        o[k] != s[k] for k in ('price_label', 'price_fen', 'sub_price_label', 'sub_price_fen')):
+                elif any(o[k + '_fen'] is not None and s[k + '_fen'] is not None and
+                         (o[k + '_fen'] != s[k + '_fen'] or o[k + '_label'] != s[k + '_label'])
+                         for k in ('price', 'sub_price')):
                     both_sub = o['sub_price_fen'] is not None and s['sub_price_fen'] is not None
                     if both_sub and o['sub_price_fen'] != s['sub_price_fen']:
                         diff = s['sub_price_fen'] - o['sub_price_fen']

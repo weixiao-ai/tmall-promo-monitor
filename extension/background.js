@@ -3,6 +3,10 @@
 importScripts('config.local.js', 'shop-top-items.js', 'page-helpers.js');
 const CFG = self.TPM_CONFIG || {};
 const SLOTS = CFG.slots || [[0, 30], [12, 0], [20, 30]];  // 北京时间；config.local.js可以改
+const ACCOUNT_ID = CFG.account_id || 'default_88vip';
+const BATCH_SIZE = Math.max(5, Number(CFG.batchSize) || 20);
+const BATCH_BREAK_SEC = Math.max(0, Number(CFG.batchBreakSec ?? 180));
+const VERSION = chrome.runtime.getManifest().version;
 const LATE_LIMIT = 15 * 60e3;                 // 浏览器晚开超过15分钟，这个时段就不补了
 const NICK_COOKIES = ['tracknick', 'dnk', 'lgc', '_nk_', 'lid'];
 const ITEM_URL_RE = /^https:\/\/(detail\.tmall\.(com|hk)|item\.taobao\.com)\//;
@@ -41,20 +45,20 @@ async function key() {
   }
   return hmacKey;
 }
-// 请求签名：时间戳、方法、路径、请求体哈希，服务器用同一把密钥核对（collector/ingest.py）
+// 请求签名：时间戳、方法、纯路径（不含查询参数）、请求体哈希，服务器用同一把密钥核对（collector/ingest.py）
 async function call(method, path, payload) {
   if (!CFG.server) throw new Error('未配置服务器地址（config.local.js）');
+  const signPath = path.split('?')[0];
   const body = payload ? new TextEncoder().encode(JSON.stringify(payload)) : new Uint8Array();
   const bodyHash = hex(await crypto.subtle.digest('SHA-256', body));
   let ts = String(Math.floor(Date.now() / 1000));
-  const sigKey = `${ts}|${method}|${path}|${bodyHash}`;
-  // 同一秒内重复请求同路径会产生相同签名，服务器防重放会拒掉，顺延到下一秒
+  const sigKey = `${ts}|${method}|${signPath}|${bodyHash}`;
   if (sigKey === lastSigKey) {
     await sleep(1050);
     ts = String(Math.floor(Date.now() / 1000));
   }
-  lastSigKey = `${ts}|${method}|${path}|${bodyHash}`;
-  const sig = hex(await crypto.subtle.sign('HMAC', await key(), new TextEncoder().encode(`${ts}\n${method}\n${path}\n${bodyHash}`)));
+  lastSigKey = `${ts}|${method}|${signPath}|${bodyHash}`;
+  const sig = hex(await crypto.subtle.sign('HMAC', await key(), new TextEncoder().encode(`${ts}\n${method}\n${signPath}\n${bodyHash}`)));
   const t0 = Date.now();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 45e3);
@@ -71,9 +75,12 @@ async function call(method, path, payload) {
     clearTimeout(timer);
   }
   const j = await r.json().catch(() => ({}));
-  // 请求发出后电脑睡着，醒来才送到服务器，签名已经过期；服务器超时或500不当成睡眠
   if (r.status === 403 && j.error === 'stale_request' && Date.now() - t0 > 60e3) throw new Slept('电脑中途睡眠，上传签名已过期');
-  if (!r.ok) throw new Error(`服务器${r.status} ${j.error || ''}`);
+  if (!r.ok) {
+    const err = new Error(`服务器${r.status} ${j.error || ''}`);
+    err.status = r.status;
+    throw err;
+  }
   return j;
 }
 
@@ -100,17 +107,19 @@ async function recover(force = false) {
   if (!force && age < STALE) return;
   chrome.power.releaseKeepAwake();
   await chrome.alarms.clear('keepalive');
-  if (running.runId && running.ids && running.ids.length) {
+  if (running.runId && (running.queued || (running.ids && running.ids.length))) {
     try {
-      await call('POST', '/api/ingest/finish', {
-        run_id: running.runId, stopped: 'interrupted', agent: CFG.agent,
-        products: running.ids.map(w => ({watch_id: w})),
+      const endpoint = running.queued ? '/api/ingest/queue/finish' : '/api/ingest/finish';
+      const out = await call('POST', endpoint, {
+        run_id: running.runId, stopped: 'interrupted', agent: CFG.agent, account_id: ACCOUNT_ID, version: VERSION,
+        products: (running.ids || []).map(w => ({watch_id: w})),
       });
       await log(`${running.runId} 中途停止（电脑睡眠或Chrome后台被回收），已补报中断`);
+      const left = out.remaining_rows || running.remaining || [];
+      if (left.length) {
+        await chrome.storage.local.set({resume: {rows: left, fromRunId: running.runId, reason: 'interrupted', at: Date.now()}});
+      }
     } catch (e) { await log(`补报中断失败：${e.message}`); }
-    if (running.remaining && running.remaining.length) {
-      await chrome.storage.local.set({resume: {rows: running.remaining, fromRunId: running.runId, reason: 'interrupted', at: Date.now()}});
-    }
   }
   await chrome.storage.local.remove('running');
 }
@@ -133,7 +142,6 @@ chrome.alarms.onAlarm.addListener(async a => {
 });
 
 /* ---------- 在商品页里运行的读取函数（整段传进页面执行，不能引用外面的变量） ---------- */
-// 轮询阶段用轻量探针：不深拷贝几MB的首屏JSON，只查可见验证、itemId和页头登录态
 function probePage() {
   const text = document.body ? document.body.innerText || '' : '';
   const VERIFY_RE = /请拖动.*滑块|拖动滑块|滑动验证|请完成.*验证|访问验证|验证失败|请输入验证码|安全验证/;
@@ -172,7 +180,6 @@ function probePage() {
   };
 }
 
-// 确认页面和详情加载完成后只执行一次完整提取，避免轮询期间反复深拷贝
 function extractPage() {
   const text = document.body ? document.body.innerText || '' : '';
   const VERIFY_RE = /请拖动.*滑块|拖动滑块|滑动验证|请完成.*验证|访问验证|验证失败|请输入验证码|安全验证/;
@@ -244,14 +251,16 @@ function checkLoginState(probe, nicks) {
   if (!probe) return 'unknown';
   if (probe.loginText) return 'not_logged_in';
   if (nicks.some(n => probe.head.includes(n))) return 'page_shows_logged_in';
-  // 页头昵称DOM已渲染出有效用户名且非登录提示，作为Cookie昵称被脱敏/截断时的补充确认
   if (probe.navNick && !/请登录|免费注册/.test(probe.navNick) && nicks.length > 0) return 'page_shows_logged_in';
   return 'unknown';
 }
 
 async function collectOne(win, tabId, row, runId) {
   const t0 = Date.now();
-  const base = {run_id: runId, watch_id: row.watch_id, started_at: new Date().toISOString()};
+  const base = {
+    run_id: runId, watch_id: row.watch_id, started_at: new Date().toISOString(),
+    agent: CFG.agent, account_id: ACCOUNT_ID, version: VERSION,
+  };
   const gate = async p => {
     await log(`${row.watch_id} 判定需要验证：${p.verifyWhy}`);
     let shot = null;
@@ -264,7 +273,6 @@ async function collectOne(win, tabId, row, runId) {
   };
   await chrome.tabs.update(tabId, {url: row.source_url});
   let probe = null, loginSince = null, hiddenLogged = false;
-  // 会话过期时淘宝会先跳登录页再自动登回来；停在登录页超过25秒才算要重新登录
   while (Date.now() - t0 < 50e3) {
     await sleep(500);
     const tab = await chrome.tabs.get(tabId);
@@ -282,7 +290,6 @@ async function collectOne(win, tabId, row, runId) {
     probe = null;
   }
   if (!probe || !probe.hasRes) return {...base, status: 'data_not_found', login_state: 'unknown'};
-  // 页头的昵称比商品数据晚出来，最多再等8秒
   const nicks = await nicknames();
   let login = checkLoginState(probe, nicks);
   for (let i = 0; i < 16 && login === 'unknown'; i++) {
@@ -294,7 +301,6 @@ async function collectOne(win, tabId, row, runId) {
   if (login === 'not_logged_in') return {...base, status: 'login_required', login_state: login};
   if (login !== 'page_shows_logged_in') return {...base, status: 'login_unconfirmed', login_state: login};
 
-  // 往下滚动触发详情图加载：拿到getdesc立刻结束；走DOM兜底且图片数量稳定后提前结束，不再干等12秒
   await exec(tabId, () => window.scrollBy(0, 5000));
   let desc = null, stableTicks = 0, lastDomCount = 0;
   for (let i = 0; i < 25; i++) {
@@ -336,8 +342,8 @@ async function collectOne(win, tabId, row, runId) {
   };
 }
 
-/* ---------- 一轮 ---------- */
-async function runRound({reason, limit = 0, resumeRows = null}) {
+/* ---------- 一轮（服务端任务租约队列 + 微批次节奏 + 兼容旧服务端降级） ---------- */
+async function runRound({reason, limit = 0, mode = 'scheduled', resumeRows = null}) {
   await recover();
   const {running} = await chrome.storage.local.get('running');
   if (running) { await log('上一轮还没结束，这次不开始'); return; }
@@ -349,22 +355,22 @@ async function runRound({reason, limit = 0, resumeRows = null}) {
   await chrome.alarms.create('keepalive', {periodInMinutes: 0.5});
   chrome.power.requestKeepAwake('system');
 
-  const runId = utcRunId();
+  let runId = utcRunId();
   const products = [];
-  let stopped = null, stoppedAt = null, win = null, finished = false, hasWork = false;
+  let stopped = null, stoppedAt = null, win = null, finished = false, hasWork = false, usingQueue = false;
   let rows = [];
   try {
     let ids = [];
     const beat = (extra = {}) => chrome.storage.local.set({
       running: {
         beat: Date.now(),
-        ...(hasWork ? {runId, ids, remaining: TPMHelpers.remainingRows(rows, products)} : {}),
+        ...(hasWork ? {runId, queued: usingQueue, ids, remaining: usingQueue ? [] : TPMHelpers.remainingRows(rows, products)} : {}),
         ...extra,
       },
     });
 
     let tabId, lastTaobaoAt = 0;
-    const page = async () => {  // 第一次用时才弹采集窗口；两次打开淘宝页之间保持8到15秒间隔
+    const page = async () => {
       if (!win) {
         const w = await chrome.windows.create({url: 'about:blank', width: 1440, height: 1000, focused: false});
         win = w.id;
@@ -377,9 +383,21 @@ async function runRound({reason, limit = 0, resumeRows = null}) {
       }
     };
 
-    // 先读监测活动锁定的店铺销量榜（续采或限额试采时跳过）
+    const microBreak = async (done, total) => {
+      if (BATCH_BREAK_SEC <= 0) return;
+      await log(`已连续采满${BATCH_SIZE}个，微批次休眠${BATCH_BREAK_SEC}秒以保持平稳节奏`);
+      for (let left = BATCH_BREAK_SEC; left > 0 && !stopRequested; left--) {
+        if (left === BATCH_BREAK_SEC || left % 5 === 0 || left <= 3) {
+          await beat({phase: 'break', done, total, currentId: `微批次休眠 ${left}秒`});
+        }
+        await sleep(1000);
+      }
+      lastTaobaoAt = 0;
+    };
+
+    // 1. 读锁定店铺销量榜（仅定时/整轮非试采、非续采模式）
     let shops = [];
-    if (!limit && !resumeRows) {
+    if (!limit && !resumeRows && mode === 'scheduled') {
       try { ({shops} = await call('GET', '/api/ingest/shops')); }
       catch (e) { if (e instanceof Slept) throw e; await log(`取要读榜的店铺失败：${e.message}，这一轮只采商品`); }
     }
@@ -397,8 +415,8 @@ async function runRound({reason, limit = 0, resumeRows = null}) {
           await log(`读榜 ${name}：${r.status}，这一轮停下`); break;
         }
         if (r.status === 'timeout') { await log(`读榜 ${name}：30秒没等到列表，下一轮再读`); continue; }
-        const out = await call('POST', '/api/ingest/ranking', {key: s.key, ...r});
-        await log(`读榜 ${name}：${r.status}${r.items ? `，前${r.items.length}名，新进${out.new}个` : ''}${out.skipped ? `，${out.skipped}个链接采不了已跳过` : ''}`);
+        const out = await call('POST', '/api/ingest/ranking', {key: s.key, agent: CFG.agent, account_id: ACCOUNT_ID, version: VERSION, ...r});
+        await log(`读榜 ${name}：${r.status}${r.items ? `，前${r.items.length}名，新进${out.new}个` : ''}${out.changed ? `，列表异动${out.changed}个` : ''}${out.skipped ? `，跳过${out.skipped}个` : ''}`);
       } catch (e) {
         if (!(e instanceof Slept)) { await log(`读榜 ${name} 出错：${e.message}，跳过这家店`); continue; }
         stopped = 'interrupted'; stoppedAt = 'shops'; hasWork = true;
@@ -407,14 +425,107 @@ async function runRound({reason, limit = 0, resumeRows = null}) {
       } finally { await beat(); }
     }
 
+    // 2. 优先走服务端任务租约队列（支持无活动期试采、分层排序、多机协同）；若旧服务端返回404则平滑降级
+    let queueMeta = null;
+    if (!stopped && !resumeRows) {
+      try {
+        queueMeta = await call('POST', '/api/ingest/queue/start', {
+          mode, limit, agent: CFG.agent, account_id: ACCOUNT_ID, version: VERSION,
+        });
+        usingQueue = true;
+      } catch (e) {
+        if (e.status !== 404) throw e;
+      }
+    }
+
+    if (usingQueue && !stopped) {
+      if (!queueMeta.run_id || !queueMeta.total) {
+        finished = true;
+        await log(`（${reason}）服务器返回 0 个待采商品${mode === 'probe' ? '（请先在网页添加至少一个商品）' : '：当前无覆盖今天的监测活动，可点「试采1个商品」或到网页新建活动'}`);
+        return;
+      }
+      runId = queueMeta.run_id;
+      hasWork = true;
+      const total = queueMeta.total;
+      let doneCount = queueMeta.done || 0, sinceBreak = 0;
+      const hint = queueMeta.source_reason === 'probe_fallback' ? '，无活动排期兜底试采' : (queueMeta.joined ? '，协同续领队列' : '');
+      await beat({phase: 'items', done: doneCount, total, currentId: ''});
+      await log(`开始（${reason}${hint}）：${runId}，共${total}个商品`);
+
+      while (!stopped) {
+        if (stopRequested) {
+          stopped = 'interrupted';
+          await log('已按手动指令停止本轮，未采商品已保留供续采');
+          break;
+        }
+        const claimed = await call('POST', '/api/ingest/queue/claim', {
+          run_id: runId, agent: CFG.agent, account_id: ACCOUNT_ID, version: VERSION, count: 1,
+        });
+        if (claimed.closed || !claimed.tasks.length) break;
+        const row = claimed.tasks[0];
+        const tierTag = row.tier && row.tier !== 'core' ? `[${row.tier}]` : '';
+        await beat({phase: 'items', done: claimed.done, total: claimed.total, currentId: `${row.watch_id}${tierTag}`});
+        let rec;
+        try {
+          await page();
+          rec = await collectOne(win, tabId, row, runId);
+          lastTaobaoAt = Date.now();
+        } catch (e) {
+          if (e instanceof Slept) {
+            stopped = 'interrupted';
+            await log(`${row.watch_id} 之前电脑睡着了，这一轮停下，按中断上报`);
+            break;
+          }
+          rec = {run_id: runId, watch_id: row.watch_id, status: 'error', login_state: 'unknown', agent: CFG.agent, account_id: ACCOUNT_ID};
+          await log(`${row.watch_id} 出错：${e.message}`);
+        }
+        let saved = {status: rec.status};
+        try { saved = await call('POST', '/api/ingest/item', rec); }
+        catch (e) {
+          if (e instanceof Slept) { stopped = 'interrupted'; }
+          await log(`${row.watch_id} 上传失败：${e.message}`);
+        }
+        products.push({watch_id: row.watch_id, status: saved.status});
+        doneCount = claimed.done + 1;
+        sinceBreak++;
+        await beat({phase: 'items', done: doneCount, total: claimed.total, currentId: row.watch_id});
+        const statusMsg = saved.status === 'archiving' ? `已上传（后台归档${saved.queued_images || 0}张图）` : saved.status;
+        await log(`${row.watch_id}${tierTag} ${statusMsg}${saved.images_failed ? `（${saved.images_failed}张图失败）` : ''}`);
+        if (!stopped && ['login_required', 'verification_required', 'login_unconfirmed'].includes(rec.status)) {
+          stopped = rec.status;
+          break;
+        }
+        if (!stopped && sinceBreak >= BATCH_SIZE && claimed.pending > 0) {
+          sinceBreak = 0;
+          await microBreak(doneCount, claimed.total);
+        }
+      }
+
+      const out = await call('POST', '/api/ingest/queue/finish', {
+        run_id: runId, stopped, stopped_at: stoppedAt, agent: CFG.agent, account_id: ACCOUNT_ID, version: VERSION,
+      });
+      finished = true;
+      const ok = products.filter(p => ['complete', 'partial', 'archiving'].includes(p.status)).length;
+      const left = out.remaining_rows || [];
+      if (left.length && stopped) {
+        await chrome.storage.local.set({resume: {rows: left, fromRunId: runId, reason: stopped, at: Date.now()}});
+      } else if (!left.length) {
+        await chrome.storage.local.remove('resume');
+      }
+      await chrome.storage.local.set({last: {runId, at: Date.now(), ok, total: out.products || total, stopped}});
+      await log(`结束：本机采完${ok}个，批次共${out.products}条${stopped ? `，中断原因 ${stopped}` : ''}（服务端原图归档已完成）`);
+      return;
+    }
+
+    // 3. 降级路径（续采剩余清单 或 旧版服务端）
     if (!stopped) {
       if (resumeRows) rows = resumeRows;
-      else ({rows} = await call('GET', '/api/ingest/watchlist'));
+      else ({rows} = await call('GET', mode === 'probe' ? `/api/ingest/probe?limit=${limit || 1}` : '/api/ingest/watchlist'));
     }
-    if (limit) rows = rows.slice(0, limit);
+    if (limit && !resumeRows) rows = rows.slice(0, limit);
     if (!rows.length && !stopped) {
       finished = true;
-      await log(`（${reason}）服务器返回 0 个待采商品：当前日期不在任何监测活动窗口内，请到监控网页新建或延长活动`);
+      await log(`（${reason}）服务器返回 0 个待采商品：当前日期不在任何监测活动窗口内`);
       return;
     }
 
@@ -423,6 +534,7 @@ async function runRound({reason, limit = 0, resumeRows = null}) {
     await beat({phase: 'items', done: 0, total: rows.length, currentId: ids[0] || ''});
     await log(`开始（${reason}）：${runId}，共${rows.length}个商品`);
 
+    let sinceBreak = 0;
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (stopRequested && !stopped) {
@@ -443,7 +555,7 @@ async function runRound({reason, limit = 0, resumeRows = null}) {
           await log(`${row.watch_id} 之前电脑睡着了，这一轮停下，按中断上报`);
           continue;
         }
-        rec = {run_id: runId, watch_id: row.watch_id, status: 'error', login_state: 'unknown'};
+        rec = {run_id: runId, watch_id: row.watch_id, status: 'error', login_state: 'unknown', agent: CFG.agent, account_id: ACCOUNT_ID};
         await log(`${row.watch_id} 出错：${e.message}`);
       }
       let saved = {status: rec.status};
@@ -453,14 +565,22 @@ async function runRound({reason, limit = 0, resumeRows = null}) {
         await log(`${row.watch_id} 上传失败：${e.message}`);
       }
       products.push({watch_id: row.watch_id, status: saved.status});
+      sinceBreak++;
       await beat({phase: 'items', done: i + 1, total: rows.length, currentId: row.watch_id});
-      await log(`${row.watch_id} ${saved.status}${saved.images_failed ? `（${saved.images_failed}张图没下载成功）` : ''}`);
+      const statusMsg = saved.status === 'archiving' ? `已上传（后台归档${saved.queued_images || 0}张图）` : saved.status;
+      await log(`${row.watch_id} ${statusMsg}${saved.images_failed ? `（${saved.images_failed}张图失败）` : ''}`);
       if (!stopped && ['login_required', 'verification_required', 'login_unconfirmed'].includes(rec.status)) stopped = rec.status;
+      if (!stopped && sinceBreak >= BATCH_SIZE && i + 1 < rows.length) {
+        sinceBreak = 0;
+        await microBreak(i + 1, rows.length);
+      }
     }
 
-    const out = await call('POST', '/api/ingest/finish', {run_id: runId, products, stopped, stopped_at: stoppedAt, agent: CFG.agent});
+    const out = await call('POST', '/api/ingest/finish', {
+      run_id: runId, products, stopped, stopped_at: stoppedAt, agent: CFG.agent, account_id: ACCOUNT_ID, version: VERSION,
+    });
     finished = true;
-    const ok = products.filter(p => p.status === 'complete' || p.status === 'partial').length;
+    const ok = products.filter(p => ['complete', 'partial', 'archiving'].includes(p.status)).length;
     const left = TPMHelpers.remainingRows(rows, products);
     if (left.length && stopped) {
       await chrome.storage.local.set({resume: {rows: left, fromRunId: runId, reason: stopped, at: Date.now()}});
@@ -480,7 +600,6 @@ async function runRound({reason, limit = 0, resumeRows = null}) {
       await log('采集窗口留着没关：请看窗口里有没有滑块，有就自己拖过去，再点「继续上次未完成」续采');
     } else if (win) await chrome.windows.remove(win).catch(() => {});
     chrome.power.releaseKeepAwake();
-    // 只有真正开始过采集且结束标记没发出去时才留着给recover()补报；连清单都没拿到时直接清锁
     if (finished || !hasWork) await chrome.storage.local.remove('running');
   }
 }
@@ -488,15 +607,16 @@ async function runRound({reason, limit = 0, resumeRows = null}) {
 /* ---------- 诊断与单页即时检测（不依赖活动窗口） ---------- */
 async function checkStatus() {
   const nicks = await nicknames();
-  const diag = {at: Date.now(), ok: false, nicksCount: nicks.length, shops: 0, due: 0, error: ''};
+  const diag = {at: Date.now(), ok: false, nicksCount: nicks.length, shops: 0, due: 0, active: 0, agent: CFG.agent || '', account: ACCOUNT_ID, error: ''};
   try {
-    const [{shops = []}, {rows = []}] = await Promise.all([
+    const [{shops = []}, wl] = await Promise.all([
       call('GET', '/api/ingest/shops'),
       call('GET', '/api/ingest/watchlist'),
     ]);
     diag.ok = true;
     diag.shops = shops.length;
-    diag.due = rows.length;
+    diag.due = (wl.rows || []).length;
+    diag.active = wl.active_count ?? diag.due;
   } catch (e) {
     diag.error = e.message;
   }
@@ -561,7 +681,11 @@ async function stopOrReset() {
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (!msg) return;
   if (msg.cmd === 'shop-read') { readShopRanking(msg.url, msg.keyword); reply({started: true}); }
-  if (msg.cmd === 'run') { runRound({reason: msg.limit ? `手动试采${msg.limit}个` : '手动采一轮', limit: msg.limit || 0}); reply({started: true}); }
+  if (msg.cmd === 'run') {
+    const probe = !!msg.limit;
+    runRound({reason: probe ? `手动试采${msg.limit}个` : '手动采一轮', limit: msg.limit || 0, mode: probe ? 'probe' : 'scheduled'});
+    reply({started: true});
+  }
   if (msg.cmd === 'resume') {
     chrome.storage.local.get('resume').then(({resume}) => {
       if (resume?.rows?.length) runRound({reason: `续采剩余${resume.rows.length}个`, resumeRows: resume.rows});
@@ -594,7 +718,6 @@ async function readShopRanking(input, keyword) {
   await save(await readShopList(tab.id, url, false).catch(() => ({status: 'read_failed'})));
 }
 
-// 在标签页里打开店铺销量页，等hook.js截到列表。定时采集和试读共用
 async function readShopList(tabId, url, navigate = true) {
   if (navigate) {
     await exec(tabId, () => { window.__tpmShopList = null; }).catch(() => {});

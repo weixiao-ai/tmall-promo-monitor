@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "天猫竞品采集",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "在正常使用的Chrome里，按北京时间0:30、12:00、20:30，按监测活动先读锁定店铺的销量榜，再打开要采的天猫商品页，读取页面数据和首屏截图，上传到竞品监测服务器。",
   "permissions": [
     "alarms",

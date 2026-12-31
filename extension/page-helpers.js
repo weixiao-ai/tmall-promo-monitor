@@ -47,7 +47,7 @@
   // 计算中断轮次里尚未成功采到的商品，续采时跳过已成功的商品
   function remainingRows(rows, products) {
     const done = new Set((products || [])
-      .filter(p => p.status === 'complete' || p.status === 'partial')
+      .filter(p => p.status === 'complete' || p.status === 'partial' || p.status === 'archiving')
       .map(p => p.watch_id));
     return (rows || []).filter(r => !done.has(r.watch_id));
   }

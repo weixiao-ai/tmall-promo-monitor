@@ -12,29 +12,39 @@ def day(iso):
     return datetime.fromisoformat(iso).astimezone(BJ).strftime('%Y-%m-%d')
 
 
-def rep_sku(p, main_sku):
-    """代表规格：手动指定的优先；没指定就取最近一次价格最低的那一行。返回（规格行，是否自动选的）。"""
-    rows = [s for s in p['skus'] if s['obs']]
-    for s in rows:
+def rep_sku(p, main_sku, times):
+    """优先指定规格，否则选范围内最后一个有价时点的最低价规格。"""
+    rows = []
+    for s in p['skus']:
+        within = [o for o in s['obs'] if o['time'] in times]
+        if not within:
+            continue
+        row = {**s, 'name': within[-1].get('name') or s.get('name') or s['id']}
         if main_sku and main_sku in (s.get('sku_ids') or [s['id']]):
-            return s, False
-    priced = [s for s in rows if s['obs'][-1]['displayed'] is not None]
-    return (min(priced, key=lambda s: s['obs'][-1]['displayed']) if priced else rows[0] if rows else None), True
+            return row, False
+        rows.extend((o['time'], o['displayed'], row) for o in within)
+    priced = [x for x in rows if x[1] is not None]
+    if not priced:
+        return max(rows, key=lambda x: x[0])[2] if rows else None, True
+    latest = max(x[0] for x in priced)
+    return min((x for x in priced if x[0] == latest), key=lambda x: x[1])[2], True
 
 
 def runs_of(p):
     """商品级的每次采集：时间、页面优惠、当时的主图、首屏截图、优惠识别规则版本。"""
     info = {r['time']: r for r in p.get('runs') or []}
-    offers = {}
+    offers = {t: r['offers'] for t, r in info.items() if 'offers' in r}
     for s in p['skus']:
         for o in s['obs']:
             offers.setdefault(o['time'], o.get('offers') or [])
     out = []
     for t in sorted(offers):
-        cover = None
-        for g in p.get('galleries') or []:
-            if g['time'] <= t and g['images']:
-                cover = g['images'][0]
+        run = info.get(t, {})
+        cover = run.get('cover')
+        if 'cover' not in run:
+            for g in p.get('galleries') or []:
+                if g['time'] <= t and g['images']:
+                    cover = g['images'][0]
         out.append({'time': t, 'offers': [x['label'] for x in offers[t]], 'raw': offers[t], 'cover': cover,
                     'shot': info.get(t, {}).get('shot'), 'pv': info.get(t, {}).get('pv')})
     return out
@@ -84,14 +94,15 @@ def recap(products, campaign=None, meta=None, reviewed=None):
         if not p.get('collected'):
             continue
         m = (meta or {}).get(p.get('watch_id')) or {}
-        sku, auto = rep_sku(p, m.get('main_sku'))
-        if not sku:
-            continue
-        price = {o['time']: o for o in sku['obs'] if o['displayed'] is not None}
         runs = runs_of(p)
         in_runs = [r for r in runs if inside(r['time'])]
         if not in_runs:
             continue  # 这个活动期内没采过它
+        sku, auto = rep_sku(p, m.get('main_sku'), {r['time'] for r in in_runs})
+        if not sku:
+            sku = {'id': None, 'name': '未采到规格', 'obs': []}
+            auto = False
+        price = {o['time']: o for o in sku['obs'] if o['displayed'] is not None}
         evs = events_of(p, sku, runs)
 
         days = {}
@@ -117,7 +128,7 @@ def recap(products, campaign=None, meta=None, reviewed=None):
         earlier = [o for t, o in sorted(price.items()) if start and day(t) < start]
         base = earlier[-1] if earlier else None
         low = min(seen, key=lambda o: o['displayed']) if seen else None  # 并列时取最早出现的那次
-        now = seen[-1] if seen else None
+        now = price.get(in_runs[-1]['time'])
         drop = round(base['displayed'] - low['displayed'], 2) if base and low else None
         pv = max(r['pv'] or 0 for r in in_runs)
         covers = unique(r['cover'] for r in in_runs if r['cover'])
@@ -128,7 +139,8 @@ def recap(products, campaign=None, meta=None, reviewed=None):
 
         rows.append({
             'id': p['id'], 'watch_id': p.get('watch_id'), 'title': p['title'], 'shop': p.get('shop'),
-            'group': m.get('group') or '', 'cover': covers[-1] if covers else None,
+            'group': m.get('group') or '', 'cover': in_runs[-1]['cover'],
+            'priced_runs': len(seen), 'total_runs': len(in_runs), 'last_time': in_runs[-1]['time'],
             'rep': {'id': sku['id'], 'name': sku['name'], 'auto': auto},
             'baseline': point(base), 'low': point(low), 'now': point(now), 'drop': drop,
             'drop_pct': round(drop / base['displayed'] * 100, 1) if drop is not None and base['displayed'] else None,

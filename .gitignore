@@ -31,3 +31,7 @@ data/runtime/
 data/home-state.json
 data/uploaded/
 extension/config.local.js
+
+# 从云库导出的样例数据，看完即可，不进仓库
+data/exports/
+dist/

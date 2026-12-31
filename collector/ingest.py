@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import json
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -24,11 +25,16 @@ from collector.run import utc, write_json
 
 RUN_RE = re.compile(r'\d{8}T\d{6}Z')
 WID_RE = re.compile(r'w\d{1,4}')
-AGENT_RE = re.compile(r'[a-z0-9-]{1,20}')  # 哪台电脑采的，如mac、server
+AGENT_RE = re.compile(r'[a-z0-9-]{1,20}')  # 哪台电脑采的，如mac、windows
+ACCOUNT_RE = re.compile(r'[a-zA-Z0-9._:-]{1,40}')
 STATUSES = {'ok', 'login_required', 'verification_required', 'login_unconfirmed', 'data_not_found', 'error',
             'interrupted'}  # interrupted：采集用的电脑中途睡眠，这一轮没跑完
 MAX_SHOT = 3 * 1024 * 1024
 WINDOW = 300
+
+_ARCHIVE_POOL = ThreadPoolExecutor(max_workers=4)
+_INFLIGHT = {}
+_INFLIGHT_LOCK = threading.Lock()
 
 
 def sign(key, ts, method, path, body):
@@ -52,18 +58,65 @@ def verify(key, headers, method, path, body, now=None, seen=None):
         seen.add(sig)
 
 
+def public_components(value):
+    if isinstance(value, dict):
+        return {k: public_components(v) for k, v in value.items()
+                if k.lower() not in ('deliveryvo', 'getaddresslist', 'headatmospherebeltvo')}
+    if isinstance(value, list):
+        return [public_components(v) for v in value]
+    return value
+
+
 class Ingest:
-    def __init__(self, results, rows, archive, after=None, due=None):
+    def __init__(self, results, rows, archive, after=None, due=None, async_archive=False):
         """results：results目录；rows：返回登记过、没暂停的商品的函数，用来核对上传；archive：下载原图的函数；
-        after：一轮结束后调用，参数是批次号；due：返回这一轮要采的商品的函数，不给就是rows。"""
+        after：一轮结束后调用，参数是批次号；due：返回这一轮要采的商品的函数，不给就是rows；
+        async_archive：为True时item()先落盘立即返回，原图下载放后台池并在finish()前汇合。"""
         self.root = Path(results)
         self.rows = rows
         self.due = due or rows
         self.archive = archive
         self.after = after
+        self.async_archive = async_archive
 
     def watchlist(self):
         return [{k: r[k] for k in ('watch_id', 'product_id', 'source_url')} for r in self.due()]
+
+    def probe_watchlist(self, limit=1):
+        """手动试采清单：优先用当前到期活动商品；没有活动覆盖时退回到未暂停的已登记商品。"""
+        limit = max(1, min(int(limit or 1), 50))
+        due = self.due()
+        src = due if due else self.rows()
+        return [{k: r[k] for k in ('watch_id', 'product_id', 'source_url')} for r in src[:limit]]
+
+    def _finish_item_archive(self, dest, images):
+        t1 = time.monotonic()
+        archived = self._archive_images(images)
+        elapsed = round(time.monotonic() - t1, 2)
+        failed = sum(a.get('status') != 'ok' for a in archived)
+        obs_path = dest / 'observation.json'
+        rec = json.loads(obs_path.read_text())
+        rec['observation']['images'] = archived
+        rec['image_seconds'] = elapsed
+        rec['images_failed'] = failed
+        rec['status'] = 'complete' if not failed else 'partial'
+        rec['ended_at'] = utc()
+        write_json(obs_path, rec)
+        return rec['status'], failed
+
+    def wait_run_archives(self, run_id):
+        """等待这一轮所有后台图片归档任务完成，并对异常残留的archiving记录做同步兜底。"""
+        with _INFLIGHT_LOCK:
+            futs = _INFLIGHT.pop(run_id, [])
+        for f in futs:
+            f.result()
+        d = self._dest(run_id)
+        if not d.exists():
+            return
+        for obs_path in sorted(d.glob('w*/observation.json')):
+            rec = json.loads(obs_path.read_text())
+            if rec.get('status') == 'archiving' and isinstance((rec.get('observation') or {}).get('images'), list):
+                self._finish_item_archive(obs_path.parent, rec['observation']['images'])
 
     def _dest(self, run_id, watch_id=None):
         if not isinstance(run_id, str) or not RUN_RE.fullmatch(run_id):
@@ -126,11 +179,14 @@ class Ingest:
         if dest.exists():
             raise ValueError('already_received')
         login = p.get('login_state') if p.get('login_state') in ('page_shows_logged_in', 'not_logged_in', 'unknown') else 'unknown'
+        agent = p.get('agent') if isinstance(p.get('agent'), str) and AGENT_RE.fullmatch(p['agent']) else None
+        account_id = p.get('account_id') if isinstance(p.get('account_id'), str) and ACCOUNT_RE.fullmatch(p['account_id']) else 'default_88vip'
         rec = {'run_id': p['run_id'], 'watch_id': p['watch_id'], 'product_id': row['product_id'],
                'source_url_sha256': hashlib.sha256(row['source_url'].encode()).hexdigest(),
                'started_at': p.get('started_at') or utc(), 'status': status, 'vip_status': 'unverified',
-               'login_state': login, 'collector': 'chrome_extension',
+               'login_state': login, 'collector': 'chrome_extension', 'agent': agent, 'account_id': account_id,
                'page_seconds': p.get('page_seconds') if isinstance(p.get('page_seconds'), (int, float)) else None}
+        deferred_images = None
         if status == 'ok' and login != 'page_shows_logged_in':
             rec['status'] = 'login_unconfirmed'  # 没确认登录的价格不当作88VIP观察入库
         elif status == 'ok':
@@ -144,14 +200,20 @@ class Ingest:
                                     coupon_rows, 3)
             obs['detail_source'] = p.get('desc_source') if p.get('desc_source') in ('getdesc', 'dom') else 'not_seen'
             rec['observed_at'] = p.get('observed_at') or utc()
-            t1 = time.monotonic()
-            archived = self._archive_images(obs['images'])
-            obs['images'] = archived
-            rec['image_seconds'] = round(time.monotonic() - t1, 2)
-            failed = sum(a.get('status') != 'ok' for a in archived)
-            rec['images_failed'] = failed
-            rec['observation'] = obs
-            rec['status'] = 'complete' if not failed else 'partial'
+            if self.async_archive and obs['images']:
+                deferred_images = list(obs['images'])
+                rec['observation'] = obs
+                rec['status'] = 'archiving'
+                rec['images_failed'] = 0
+            else:
+                t1 = time.monotonic()
+                archived = self._archive_images(obs['images'])
+                obs['images'] = archived
+                rec['image_seconds'] = round(time.monotonic() - t1, 2)
+                failed = sum(a.get('status') != 'ok' for a in archived)
+                rec['images_failed'] = failed
+                rec['observation'] = obs
+                rec['status'] = 'complete' if not failed else 'partial'
         dest.mkdir(parents=True)
         if shot and 'observation' in rec:
             (dest / 'first-screen.jpg').write_bytes(shot)
@@ -165,15 +227,21 @@ class Ingest:
                 rec['verify_note'] = p['verify_note'][:800]
         if 'observation' in rec and isinstance(p['res'].get('componentsVO'), dict):
             # 首屏组件原样留一份，用来离线核对优惠行改读网络数据（工单03）
-            write_json(dest / 'components.json', p['res']['componentsVO'])
+            write_json(dest / 'components.json', public_components(p['res']['componentsVO']))
         rec['ended_at'] = utc()
         write_json(dest / 'observation.json', rec)
+        if deferred_images is not None:
+            fut = _ARCHIVE_POOL.submit(self._finish_item_archive, dest, deferred_images)
+            with _INFLIGHT_LOCK:
+                _INFLIGHT.setdefault(p['run_id'], []).append(fut)
+            return {'watch_id': rec['watch_id'], 'status': 'archiving', 'queued_images': len(deferred_images)}
         return {'watch_id': rec['watch_id'], 'status': rec['status'], 'images_failed': rec.get('images_failed')}
 
     def finish(self, p):
         d = self._dest(p.get('run_id'))
         if (d / 'batch.json').exists():
             raise ValueError('already_finished')
+        self.wait_run_archives(p['run_id'])
         known = {r['watch_id'] for r in self.rows()}
         products = []
         for x in p.get('products') or []:
@@ -193,9 +261,13 @@ class Ingest:
                        for w in products if (d / w['watch_id'] / 'observation.json').exists()] if x.get('started_at')),
                       default=utc())
         agent = p.get('agent') if isinstance(p.get('agent'), str) and AGENT_RE.fullmatch(p['agent']) else None
-        write_json(d / 'batch.json', {'run_id': p['run_id'], 'started_at': started, 'source': 'chrome_extension', 'agent': agent,
-                                      'products': products, 'ended_at': utc(), 'stopped': stopped,
-                                      'stopped_at': 'shops' if p.get('stopped_at') == 'shops' else None})
+        account_id = p.get('account_id') if isinstance(p.get('account_id'), str) and ACCOUNT_RE.fullmatch(p['account_id']) else None
+        batch = {'run_id': p['run_id'], 'started_at': started, 'source': 'chrome_extension', 'agent': agent,
+                 'products': products, 'ended_at': utc(), 'stopped': stopped,
+                 'stopped_at': 'shops' if p.get('stopped_at') == 'shops' else None}
+        if account_id:
+            batch['account_id'] = account_id
+        write_json(d / 'batch.json', batch)
         if self.after:
             self.after(p['run_id'])
         return {'run_id': p['run_id'], 'products': len(products), 'stopped': stopped}

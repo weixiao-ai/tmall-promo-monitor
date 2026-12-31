@@ -27,6 +27,27 @@ CAMPAIGN = {'id': 'c1', 'name': '双11', 'start': '2026-11-01', 'end': '2026-11-
 
 
 class RecapTest(unittest.TestCase):
+    def test_later_sku_and_future_prices_do_not_rewrite_campaign(self):
+        after = '2026-12-01T00:00:00+00:00'
+        p = product([{'id': 'a', 'name': 'A', 'obs': [obs(T1, 100), obs(T2, None), obs(after, 300)]},
+                     {'id': 'b', 'name': 'B', 'obs': [obs(after, 10)]}])
+        r = recap([p], CAMPAIGN)['rows'][0]
+        self.assertEqual((r['rep']['id'], r['low']['price'], r['now']), ('a', 100, None))
+        self.assertEqual((r['priced_runs'], r['total_runs']), (1, 2))
+
+    def test_return_to_original_cover_and_missing_archive(self):
+        p = product([{'id': 'a', 'name': 'A', 'obs': [obs(t, 100) for t in (T1, T2, T3)]}],
+                    runs=[{'time': t, 'cover': x} for t, x in zip((T1,T2,T3), ('A','B','A'))])
+        self.assertEqual(recap([p])['rows'][0]['cover'], 'A')
+        p['runs'][-1]['cover'] = None
+        self.assertIsNone(recap([p])['rows'][0]['cover'])
+
+    def test_no_skus_still_keeps_offer_evidence(self):
+        p = product([], runs=[{'time': T1, 'offers': [{'label': '满减'}], 'pv': 3}])
+        r = recap([p], CAMPAIGN)['rows'][0]
+        self.assertEqual((r['used'], r['priced_runs'], r['total_runs']), (['满减'], 0, 1))
+        self.assertIsNone(r['low'])
+
     def test_baseline_low_and_drop(self):
         sku = {'id': 's1', 'name': '50ml', 'obs': [obs(T0, 400), obs(T1, 355), obs(T2, 330), obs(T3, 340)]}
         row = recap([product([sku])], CAMPAIGN)['rows'][0]

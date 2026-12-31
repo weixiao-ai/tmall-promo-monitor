@@ -487,3 +487,56 @@
 - SQL分9段：主键清单、19张表和视图的粒度唯一、ODS和DWD一一对应、拆出来的规格优惠图片条数对原文JSON、维度引用完整、北京日期和时段、`has_price`、顺序号连续、首图和四个指纹重算、九类变化事件用SQL按redesign第5节独立重算后和`dwd_change_event`逐条比、变化事件的上一次采集和改价差额，最后是抽查语句。
 - 在服务器上整份跑过（`after-upload.sh`同一把锁里，只读）：除清单外全部是0；变化事件739条九类全部对上。跑的时候踩到窗口函数行号是无符号整数，`c.n - 2`第一行报超出范围，改成`p.n + 2 = c.n`。
 - 发现：`dwd_sku_price`有690行这一轮没采到价（已定没做的空价问题）；`ods_shop_ranking`还是0行，因为还没有锁定店铺的活动。
+
+## 2026-12-06 按产品思维V9重推产品结构（Claude）
+
+- 用户给了V9方法压缩包（`product-design`，和11-13那版用的是同一套方法），要求梳理产品边界、业务流程、产品对象、对象归类到导航。按当前项目地图的决定重推，写进`docs/product-structure-20261206.md`，取代11-13和11-14两版结构文档。
+- 结论：单角色SaaS，核心功能落在变化事件，多对多拆成锁定店铺、活动商品、榜单名次、规格价格、图片出现五组；导航和现在网页基本一致。差别三处：设置里三张演示页建议拿掉或改成采集电脑状态；商品页的添加商品只登记不采，容易误会；竞品店铺不单独占导航。
+- 第一步有三点待用户确认（领导和品牌方算不算角色、本店铺进不进边界、三张演示页怎么处理）。第四步选组件和UI demo图没做。
+
+## 2026-12-06 导出各表样例Excel（Claude）
+
+- 用户要每张表30行样例加粒度查询语句放进一个Excel。在服务器上用只读查询从云库导出，取回本机`data/exports/warehouse-sample-20261206.xlsx`（`data/exports/`加进`.gitignore`，样例数据不进仓库）。
+- 内容：「说明」页写时间是UTC、金额按分、长JSON截断到1000字；「粒度与查询」页19张表和视图各一行，有一行代表什么、主键、写入方式、当前行数和重复数（全是0），以及查粒度唯一、查重复明细、取样例三条可直接复制的语句，表名能跳到对应工作表；「核对SQL」页把`docs/warehouse-grain-check.sql`按语句拆成19行；后面19个工作表各取前30行，第2行是列的中文含义。
+- 导出时库里比12-04多了几轮：采集记录255条、规格价格1702行、变化事件770条。`ods_shop_ranking`仍是空表。
+
+## 2026-12-15 竞品监测全链路审核（Codex，本次获用户授权）
+
+- 核对项目地图与本地样本。修复榜单截断、整数分解析、组件隐私字段、缺价误报、历史规格丢失、主图回切、末轮缺价、跨活动误导出。同步更新网页、复盘 Excel 和运营手册。证据及未完成项见 docs/audit-20261215.md。
+- 新增历史活动到 Excel 的回读测试和 Node 页面渲染测试。发布脚本在临时目录用模拟服务验过成功、差异停止及回滚。
+- 正式 SSH 连接被环境拒绝，HTTP 与内置浏览器也无法访问，未上线，未修改生产数据。浏览器进程启动受限，尚未完成真实页面验收。
+
+## 2026-12-30 插件原理和封控原因说明页（Claude）
+
+- 用户问插件由什么组成、怎么取全数据、为什么Playwright更容易被拦，要求整理成HTML。新增`docs/extension-vs-playwright-20261230.html`，单文件，离线可读。
+- 依据是`extension/`0.2.2代码、工单02的试验记录和安装说明。封控原因是推断，页面里写明淘宝没有公开判断规则，插件也被拦过。
+- 页面里写出一项已定没做完的事：优惠仍从页面文字读取，`coupon-rows.js`还没核对完，没有启用。
+- 验证：1200和375像素宽度没有横向溢出，目录链接都能对上。没有改动采集代码，没有提交。
+
+## 2026-12-31 为什么用插件的说明文档（Claude）
+
+- 按用户要求新增`docs/why-chrome-extension-20261231.md`，写清楚改用插件的原因、能避免和只能减少的问题、原理、优势、代价。依据是试验记录、项目地图和`extension/`0.2.2代码。
+- 文档里写明四件没确认的事：没算过插件长期成功率；不能确定哪个因素起决定作用；规格价格有时为空（547次）原因没查；优惠还在读页面文字。没有改动代码，没有提交。
+
+## 2026-12-31 架构排查与扩展0.3.0修复
+
+- 排查线上服务器（`campaigns.json`、`results/full/*/batch.json`、nginx日志与`observation.json`）定位插件无法采数与近期频繁中断原因：
+  1. 现有2个监测活动最晚结束于`2026-12-14`，今天（12-31）不在任何活动窗口内，`/api/ingest/watchlist`和`/api/ingest/shops`返回空数组，导致12-30晚试采和定时轮次直接退出；面板无原因提示。
+  2. `extension/background.js`在拿到清单前就写入`running.runId`，网络失败时不释放锁（卡死20分钟）并在下轮由`recover()`补报空`n=0 interrupted`批次（12-15至12-29连续产生9个空批次）。
+  3. `extension/hook.js`只在店铺页监听JSONP `<script>`，商品页未截留JSONP，`mtop.taobao.detail.getdesc`最近30条命中0/29，导致每个商品白等12秒，且未截留`mtop.taobao.pcdetail.data.adjust`来补全首屏空价SKU（最近30条74/198空价）。
+  4. 轮询阶段每600ms深拷贝一次完整`__ICE_APP_CONTEXT__`，且MV3 Service Worker无`keepalive`闹钟与断点续采，中断后需从头重采。
+- 修复（扩展`0.3.0`，100%兼容当前线上服务端，未触碰12-15待部署的后台文件）：
+  - `extension/hook.js`、`extension/manifest.json`：统一商品页与店铺页的JSONP/XHR/fetch只读截留，补全`detail.tmall.hk`和`/shop/view_shop.htm`匹配；截留`pcdetail.data.adjust/get`并剔除收货地址和账号提示字段。
+  - `extension/page-helpers.js`、`extension/background.js`：拆出轻量轮询`probePage`与单次提取`extractPage`；用`adjust`补全空价SKU；详情图按DOM稳定提前结束；按两次淘宝访问间隔计算冷却（不再把服务器上传耗时叠加上去）；增加MV3 `keepalive`闹钟、中断后断点续采（跳过已成功项）、手动停止/重置、不发空`n=0`中断批次、请求45秒超时和同秒签名防重放；新增不限活动期的「检测当前商品页」与「检测状态」。
+  - `extension/popup.html`、`extension/popup.js`：展示实时进度、停止/重置按钮、断点续采入口、状态诊断与当前商品页即时检测卡片。
+  - `tools/release-extension.sh`：发布前同步跑`tests/test_extension_core.cjs`。
+- 验证：`node --check extension/*.js`通过；`tests/test_shop_top_items.cjs`与`tests/test_extension_core.cjs`共9项通过；`tests/test_dashboard.cjs`与Python 110项测试通过。已提交为 `5808182` 并通过 `bash tools/release-extension.sh` 发布 `0.3.0` 到 `~/tmall-monitor-extension`（保留本机 `config.local.js`），待用户在 `chrome://extensions` 刷新生效。
+
+## 2026-12-31 四大优化维度落地与无活动期试采（扩展0.4.0 + 服务端队列/异步归档/分层预筛）
+
+- 按用户确认落地四大优化维度及「无活动排期时可直接试采」需求，同步更新 `docs/project-map.md`：
+  1. **采集策略升级（分层频次 + 列表页异动预筛）**：`collector/schedule.py` 新增 `diff_ranking`、`core_products`、`item_tiers` 和 `cadence='smart'`（核心指定链接、榜单前 `core_top` 名和今日列表标面价/新进/名次跃升商品每轮采，长尾每日1轮）；`collector/web.py` 在 `save_ranking` 自动对比上一有效榜日记录 `changed_ids` 并接入 `due_rows`；`demo/app_template.html` 活动表单新增采集策略与核心前几名配置。
+  2. **服务端异步归档 + 任务租约队列 + 微批次节奏**：`collector/ingest.py` 支持 `async_archive=True`（`item` 落盘后秒回 200，后台线程池并发下载校验原图，`finish` 汇合并含残留兜底）；新增 `collector/queue.py`（Claim-Lease 租约队列，按 `core > changed > longtail` 派发，超时自动回收，同 `account_id` 支持多机协同，不同账号隔离）；`extension/background.js`（0.4.0）接入 `/api/ingest/queue/*` 并支持每采满 `batchSize`（默认20）自动微批次休眠 `batchBreakSec`（默认180秒）。
+  3. **无活动排期直接试采**：服务端新增 `GET /api/ingest/probe` 及 `POST /api/ingest/queue/start` 的 `mode='probe'`，在无覆盖今天的活动时自动兜底取已登记未暂停商品；定时轮次仍遵守「无活动不采」。
+  4. **多节点/Windows支持与外部合规数据适配器**：`collector/web.py` 记录节点心跳（`results/state/agents.json`）并在网页「采集设置」展示；新增 `tools/pack-extension.sh` 生成不含密钥的 Windows 安装 ZIP；新增 `collector/external_ingest.py` 将合规第三方/官方接口 JSON/CSV 归一化为同结构观察并按 `account_id='external:<provider>'` 严格与 88VIP 价格隔离。
+- 验证：新增 `tests/test_scaling_upgrades.py`（5项核心测试）；JS 13 项 + Python 115 项测试全部通过。已按顺序执行 `bash tools/deploy-monitor.sh` 上线服务端与网页（备份 `20261231-164815`），提交全量改动并发布扩展 0.4.0 到 `~/tmall-monitor-extension`，推送至 GitHub 仓库 `weixiao-ai/tmall-promo-monitor`。

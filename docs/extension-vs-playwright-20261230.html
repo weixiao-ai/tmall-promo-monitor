@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>插件怎么采数据，为什么比Playwright少被拦</title>
+<style>
+/* 配色和版式沿用docs/xhr-interfaces.html，字体全走系统字体，离线可读 */
+:root{
+  --bg:#f6f7f9; --panel:#fff; --panel-2:#eef1f5; --line:#d9dee6;
+  --fg:#1b2330; --fg-2:#4a5566; --accent:#c23a17; --accent-soft:#fde9e3;
+  --green:#1f7a4d; --green-soft:#e2f3ea; --amber:#855000; --amber-soft:#fbf0dc;
+  --sans:-apple-system,"PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",sans-serif;
+  --mono:"SF Mono",Menlo,Consolas,"PingFang SC",monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#12161d; --panel:#1a2029; --panel-2:#222a35; --line:#323b48;
+  --fg:#e8ecf2; --fg-2:#b2bccb; --accent:#ff7a52; --accent-soft:#3a2219;
+  --green:#6fd3a0; --green-soft:#16302a; --amber:#f0b45a; --amber-soft:#33281a; color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 var(--sans)}
+.wrap{max-width:1000px;margin:0 auto;padding:44px 16px 80px;display:grid;grid-template-columns:minmax(0,1fr);gap:48px}
+header,section{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+h1{font-size:clamp(26px,4.6vw,34px);line-height:1.35;margin:0;text-wrap:balance}
+h2{font-size:22px;line-height:1.4;margin:0;text-wrap:balance}
+h3{font-size:17px;margin:8px 0 0}
+p{margin:0;max-width:46em}
+.lead,.meta{color:var(--fg-2)} .meta{font-size:14px}
+a{color:var(--accent)} a:focus-visible,.tbl:focus-visible,pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;font-size:14px;color:var(--fg);text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;transition:border-color .15s,color .15s}
+nav a:hover{border-color:var(--accent);color:var(--accent)} nav a:active{background:var(--panel-2)}
+code{font:.88em var(--mono);background:var(--panel-2);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+pre{margin:0;padding:16px;overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;font:14px/1.65 var(--mono)}
+pre code{font:inherit;background:none;padding:0;overflow-wrap:normal}
+.tbl{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:11px 14px;border-bottom:1px solid var(--line)}
+thead th{background:var(--panel-2);color:var(--fg-2);font-size:14px;white-space:nowrap}
+tbody th{font-weight:600;white-space:nowrap}
+tbody tr:last-child>*{border-bottom:0}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.ok{background:var(--green-soft);color:var(--green)} .bad{background:var(--accent-soft);color:var(--accent)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.note{background:var(--amber-soft);color:var(--amber);border-radius:10px;padding:12px 16px;max-width:none}
+ul,ol{margin:0;padding-left:1.5em;display:grid;gap:10px;max-width:48em}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{nav{display:none} body{background:#fff} .tbl,pre{overflow:visible}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>插件怎么采数据，<br>为什么比Playwright少被拦</h1>
+  <p class="lead">商品页自己会把数据下载到浏览器里，插件只是读一份。插件和Playwright取数的办法差不多，主要差别在浏览器：Playwright打开的浏览器会告诉网页自己由程序控制，插件用的是你平时正常打开的Chrome。</p>
+  <p class="note">插件也被拦过，只是少一些。淘宝没有公开判断规则，本页里的原因是按浏览器特征和我们自己的试验推断的。</p>
+  <nav aria-label="目录">
+    <a href="#files">插件里有什么</a><a href="#round">一轮怎么跑</a><a href="#data">数据从哪来</a><a href="#why">为什么被识别</a><a href="#tests">试验记录</a><a href="#limits">插件的风险</a><a href="#build">自己做一个</a>
+  </nav>
+  <p class="meta">竞品活动监测项目，整理于2026年12月30日，对照扩展0.2.2版代码</p>
+</header>
+
+<section id="files">
+  <h2>插件里有什么</h2>
+  <p>Chrome插件就是一个文件夹，放一份说明书和几个网页脚本，不用编译，Chrome可以直接加载。我们这个一共约675行。</p>
+  <div class="tbl" tabindex="0" role="region" aria-label="插件文件表"><table>
+    <thead><tr><th>文件</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td><code>manifest.json</code></td><td>说明书：插件叫什么、要哪些权限、哪个脚本在哪些网页上运行</td></tr>
+      <tr><td><code>background.js</code></td><td>总调度：到点开始、打开商品页、截图、上传，遇到登录或验证就停</td></tr>
+      <tr><td><code>hook.js</code></td><td>跑在淘宝页面里，页面自己请求详情图和店铺榜单时，把返回内容留一份</td></tr>
+      <tr><td><code>shop-top-items.js</code></td><td>拼店铺销量页地址，从返回内容里解析商品和名次</td></tr>
+      <tr><td><code>popup.html</code>、<code>popup.js</code></td><td>点插件图标弹出的面板：下一轮时间、上次结果、试采按钮</td></tr>
+      <tr><td><code>coupon-rows.js</code></td><td>从页面数据里读优惠，还没核对完，目前没有启用</td></tr>
+      <tr><td><code>config.local.js</code></td><td>本机配置和上传用的密钥，不能发给别人</td></tr>
+    </tbody></table></div>
+</section>
+
+<section id="round">
+  <h2>一轮采集怎么跑</h2>
+  <div class="box"><ol>
+    <li>到了北京时间0:30、12:00或20:30，Chrome的定时器叫醒插件。</li>
+    <li>插件问服务器今天要读哪些店铺榜单、采哪些商品。没有监测活动的日子，这一轮就不采。</li>
+    <li>打开一个窗口，依次进入页面，每个页面之间隔8到15秒。</li>
+    <li>确认是登录状态，读取商品数据，往下滚动等详情图，再截首屏。</li>
+    <li>去掉收货地址和账号专属提示，签名后上传。</li>
+    <li>服务器下载原图、入库、识别主图，没采全就发飞书通知。</li>
+  </ol></div>
+  <p>遇到登录页超过25秒，或者出现看得见的滑块，插件会停下这一轮，由本人处理。</p>
+</section>
+
+<section id="data">
+  <h2>数据从哪来</h2>
+  <p>页面上没显示、也没下载到浏览器的数据，插件同样拿不到。</p>
+  <div class="tbl" tabindex="0" role="region" aria-label="数据来源表"><table>
+    <thead><tr><th>信息</th><th>来源</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">规格价格、规格图、轮播图</th><td>页面打开时自带的一整块数据，里面有全部规格，所以不用逐个点</td></tr>
+      <tr><th scope="row">详情图</th><td>页面往下滚动时会请求详情内容，插件把返回结果留一份；没截到时，改从页面上的图片取</td></tr>
+      <tr><th scope="row">已享受、可再享的优惠</th><td>目前从页面显示的优惠行里读</td></tr>
+      <tr><th scope="row">店铺销量榜</th><td>店铺页自己请求的商品列表，插件留一份返回内容</td></tr>
+      <tr><th scope="row">首屏截图</th><td>Chrome提供给插件的截图功能</td></tr>
+    </tbody></table></div>
+  <p class="note">还没做到的一项：之前定过数据只取网络返回内容，优惠目前仍然读页面文字，要等<code>coupon-rows.js</code>核对完才能换掉。</p>
+</section>
+
+<section id="why">
+  <h2>为什么Playwright更容易被识别</h2>
+  <p>Playwright从外面启动并控制整个浏览器。浏览器标准里有一个字段<code>navigator.webdriver</code>，专门用来说明浏览器正被程序控制，任何网页都能读到。插件是Chrome自带的功能，浏览器仍由你打开，所以不会触发这个标记。</p>
+  <div class="tbl" tabindex="0" role="region" aria-label="三种采集方式的特征对比"><table style="min-width:760px">
+    <thead><tr><th>网页能看到的</th><th>服务器上的Playwright</th><th>Mac上的Playwright</th><th>Mac上的插件</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">浏览器</th><td>名称写着<code>HeadlessChrome</code>，也就是没有界面的Chrome</td><td>有界面的真Chrome，由程序启动</td><td>你正常打开的Chrome</td></tr>
+      <tr><th scope="row">自动化标记</th><td><code>true</code></td><td><code>true</code></td><td>默认是<code>false</code>，我们没有单独测过</td></tr>
+      <tr><th scope="row">登录</th><td>从别的浏览器复制来的Cookie</td><td>在程序打开的Chrome里扫码</td><td>在正常的Chrome里扫码</td></tr>
+      <tr><th scope="row">网络</th><td>阿里云机房</td><td>家庭网络</td><td>家庭网络</td></tr>
+    </tbody></table></div>
+  <p>这些特征不一定马上出问题。登录凭证过期、淘宝要重新确认身份时，检查会更严，我们判断掉登录多半发生在这一步。</p>
+</section>
+
+<section id="tests">
+  <h2>试验记录</h2>
+  <div class="tbl" tabindex="0" role="region" aria-label="试验记录表"><table style="min-width:760px">
+    <thead><tr><th>日期</th><th>做法</th><th>结果</th><th>情况</th></tr></thead>
+    <tbody>
+      <tr><td>11月13日晚</td><td>服务器，Playwright，复制Cookie</td><td><span class="tag ok">大多正常</span></td><td>约60次商品页能打开，中间有一次跳到登录页</td></tr>
+      <tr><td>11月14日0:30</td><td>同上，定时整轮</td><td><span class="tag bad">中断</span></td><td>第5个商品显示未登录，第6个跳到登录页</td></tr>
+      <tr><td>11月14日1:25</td><td>服务器，Playwright，整轮共用一个浏览器</td><td><span class="tag bad">中断</span></td><td>第2个商品弹出滑块</td></tr>
+      <tr><td>11月14日1:31</td><td>Mac，Playwright，扫码后马上采</td><td><span class="tag ok">正常</span></td><td>4个商品都采到</td></tr>
+      <tr><td>11月14日下午</td><td>同上，再采整轮</td><td><span class="tag bad">中断</span></td><td>第1个商品就停在登录页</td></tr>
+      <tr><td>11月16日</td><td>服务器，正常Chrome加同一套插件，本人扫码</td><td><span class="tag bad">过不去</span></td><td>商品页一直要求验证，11月20日放弃这个方案</td></tr>
+      <tr><td>11月20日</td><td>同一账号几分钟内在两台电脑上连续试采5次</td><td><span class="tag bad">弹滑块</span></td><td>Mac上弹出滑块，本人拖过之后整轮正常</td></tr>
+    </tbody></table></div>
+  <p>从记录看，Playwright不是一开始就被拦，换成插件也不是到哪里都能用。服务器上换了插件仍然过不去，说明网络和设备环境的影响很大。每次试验变动的条件不止一个，所以没法确定哪个因素起了决定作用。</p>
+</section>
+
+<section id="limits">
+  <h2>插件仍然有风险</h2>
+  <ul>
+    <li>短时间内连续试采会触发滑块，试采时不要连着点。</li>
+    <li>固定时间、按清单连续打开商品，这种访问规律可能被看出来。采集量不要一下子加太多。</li>
+    <li>插件为了留一份返回内容，改动了页面里的请求函数，理论上网页能检查出来。</li>
+    <li>换到新电脑或新网络，刚开始可能会多弹几次验证，需要本人处理。</li>
+  </ul>
+  <p>项目里定下的边界不变：不隐藏自动化标记，不伪装设备，不用代理，不自动过验证。</p>
+</section>
+
+<section id="build">
+  <h2>自己从零做一个插件</h2>
+  <h3>1. 先找到数据在哪</h3>
+  <p>打开目标网页按F12，在「网络」里看哪个请求返回了需要的内容，或者看数据是不是直接写在网页里。这一步决定后面怎么写。</p>
+  <h3>2. 新建文件夹，写<code>manifest.json</code></h3>
+<pre tabindex="0"><code>{
+  "manifest_version": 3,
+  "name": "我的采集插件",
+  "version": "0.1.0",
+  "permissions": ["scripting", "activeTab"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "读取当前页"}
+}</code></pre>
+  <h3>3. 写<code>background.js</code>，先读出当前页的标题</h3>
+<pre tabindex="0"><code>chrome.action.onClicked.addListener(async tab =&gt; {
+  const [{result}] = await chrome.scripting.executeScript({
+    target: {tabId: tab.id},
+    func: () =&gt; ({title: document.title, url: location.href})
+  });
+  console.log(result);
+});</code></pre>
+  <h3>4. 装进Chrome</h3>
+  <p>打开<code>chrome://extensions</code>，开启「开发者模式」，点「加载已解压的扩展程序」，选这个文件夹。打开任意网页点一下插件图标，结果在插件卡片的「Service Worker」里看。</p>
+  <h3>5. 跑通之后再加功能</h3>
+  <p>先换成读真正需要的数据，再做上传和定时，最后处理登录失效、电脑睡眠、窗口被盖住截不到图这些异常。</p>
+  <p>写代码可以交给AI，需要说清楚打开哪个页面、要哪些字段、多久采一次、存到哪里。如果只是在另一台电脑上装现在这个插件，看<a href="extension-setup.md">安装说明</a>就行。</p>
+</section>
+
+<footer class="meta"><p>依据：<code>extension/</code>代码、<code>docs/tickets/02-login-stability.md</code>、<code>docs/extension-setup.md</code>、<code>WORKLOG.md</code></p></footer>
+</div>
+</body>
+</html>

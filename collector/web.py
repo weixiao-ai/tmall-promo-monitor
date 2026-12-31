@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlunsplit
 
-from collector import ingest, schedule
+from collector import ingest, queue, schedule
 from collector.notify import REASON
 from collector.recap import recap
 from collector.run import read_watchlist
@@ -38,6 +38,8 @@ VISION = Path('results/vision')
 CAMPAIGNS = Path('results/state/campaigns.json')
 META = Path('results/state/meta.json')
 RANKINGS = Path('results/rankings')
+QUEUE_FILE = Path('results/state/queue.json')
+AGENTS = Path('results/state/agents.json')
 RANK_STATUSES = {'ok', 'empty', 'unknown_layout', 'shop_mismatch', 'keyword_lost'}
 LOCK = threading.Lock()
 STATE_LOCK = threading.Lock()
@@ -62,7 +64,47 @@ def after_ingest(run_id):
 
 def ingest_service():
     from collector.run import archive_image
-    return ingest.Ingest(Path('results'), active_rows, archive=archive_image, after=after_ingest, due=due_rows)
+    return ingest.Ingest(Path('results'), active_rows, archive=archive_image, after=after_ingest,
+                         due=due_rows, async_archive=True)
+
+
+def queue_service():
+    return queue.TaskQueue(QUEUE_FILE)
+
+
+def touch_agent(agent, account_id=None, version=None, event='ping', detail=''):
+    if not isinstance(agent, str) or not ingest.AGENT_RE.fullmatch(agent):
+        return
+    with LOCK:
+        data = load_json(AGENTS, {})
+        prev = data.get(agent) or {}
+        data[agent] = {
+            'agent': agent,
+            'account_id': account_id or prev.get('account_id') or 'default_88vip',
+            'version': str(version or prev.get('version') or '')[:20],
+            'last_seen': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            'event': str(event)[:30],
+            'detail': str(detail)[:80],
+        }
+        save_json(AGENTS, data)
+
+
+def ranking_changed_today(today):
+    out = set()
+    for f in (RANKINGS / today).glob('*.json'):
+        r = load_json(f, {})
+        out.update(r.get('changed_ids') or [])
+    return out
+
+
+def previous_ranking_items(today, key):
+    fname = hashlib.sha1(key.encode()).hexdigest()[:12] + '.json'
+    days = sorted((d.name for d in RANKINGS.glob('*') if d.is_dir() and d.name < today), reverse=True)
+    for d in days:
+        r = load_json(RANKINGS / d / fname, {})
+        if r.get('status') == 'ok':
+            return r.get('items') or []
+    return []
 
 
 def bj_today():
@@ -77,7 +119,7 @@ def collected_today(today):
         if d.name >= since:
             for f in d.glob('w*/observation.json'):
                 r = json.loads(f.read_text())
-                if r.get('status') in ('complete', 'partial'):
+                if r.get('status') in ('complete', 'partial', 'archiving'):
                     out.add(r['product_id'])
     return out
 
@@ -87,9 +129,10 @@ def ranking_file(day, key):
 
 
 def due_rows():
-    """这一轮要采的商品：按监测活动排期算（活动前每天一次，活动期每轮），没有活动覆盖就是空的。"""
+    """这一轮要采的商品：按监测活动排期算（活动前每天一次，活动期按策略全量或分层+异动），没有活动覆盖就是空的。"""
     today = bj_today()
-    due = set(schedule.due_products(load_json(CAMPAIGNS, []), today, collected_today(today)))
+    due = set(schedule.due_products(load_json(CAMPAIGNS, []), today, collected_today(today),
+                                    list_changed=ranking_changed_today(today)))
     return [r for r in active_rows() if r['product_id'] in due]
 
 
@@ -100,13 +143,12 @@ def shops_due():
 
 
 def save_ranking(p):
-    """扩展读到的一家店的销量榜：每天留一份；读成功就把进榜商品加进活动，并登记成可采的商品。
-    单条商品链接认不出（天猫国际、超市等现在采不了的）就跳过那一条；出错不能让扩展停掉整轮。"""
+    """扩展读到的一家店的销量榜：每天留一份；与上次榜对比标出价变/新进/跃升商品，并登记进榜商品。"""
     key, status, today = str(p.get('key') or ''), p.get('status'), bj_today()
     if status not in RANK_STATUSES:
         raise ValueError('bad_status')
     if key not in {x['key'] for x in schedule.shops_due(load_json(CAMPAIGNS, []), today, set())}:
-        return {'new': 0, 'skipped': 0, 'note': 'shop_not_in_campaign'}  # 读榜途中活动被改掉了
+        return {'new': 0, 'skipped': 0, 'changed': 0, 'note': 'shop_not_in_campaign'}  # 读榜途中活动被改掉了
     items, skipped = [], 0
     for x in (p.get('items') or [])[:20] if status == 'ok' else []:
         parsed, err = parse_link(str(x.get('sourceUrl') or ''))
@@ -115,19 +157,20 @@ def save_ranking(p):
             continue
         items.append({'rank': int(x['rank']), 'itemId': parsed[1], 'sourceUrl': parsed[0],
                       'title': str(x.get('title') or '')[:80], 'priceText': str(x.get('priceText') or '')[:20]})
+    diff = schedule.diff_ranking(previous_ranking_items(today, key), items) if status == 'ok' else {'changed_ids': [], 'details': {}}
     rec = {'key': key, 'status': status, 'read_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
            'shop_id': str(p.get('shopId') or '')[:20], 'seller_id': str(p.get('sellerId') or '')[:20],
-           'items': items, 'skipped': skipped}
+           'items': items, 'skipped': skipped, 'changed_ids': diff['changed_ids'], 'diff': diff['details']}
     with LOCK:
         f = ranking_file(today, key)
         if load_json(f, {}).get('status') == 'ok':
-            return {'new': 0, 'skipped': skipped, 'note': 'already_read_today'}  # 两台电脑都读了，留先到的好榜
+            return {'new': 0, 'skipped': skipped, 'changed': 0, 'note': 'already_read_today'}  # 两台电脑都读了，留先到的好榜
         save_json(f, rec)
         camps = load_json(CAMPAIGNS, [])
         new = schedule.apply_ranking(camps, key, items, today)
         save_json(CAMPAIGNS, camps)
     add_products('\n'.join(x['sourceUrl'] for x in items if x['itemId'] in new))
-    return {'new': len(new), 'skipped': skipped}
+    return {'new': len(new), 'skipped': skipped, 'changed': len(diff['changed_ids'])}
 
 
 def load_rankings():
@@ -192,7 +235,7 @@ def load_db():
     try:
         with conn.cursor(DictCursor) as cur:
             cur.execute("SELECT c.run_id, c.watch_id, c.status, c.observed_at, c.title, sh.shop_id, sh.shop_name, "
-                        "c.parser_version, c.props_json, c.promos_json, c.screenshot_path, c.belt_end "
+                        "c.parser_version, c.cover_sha256, c.props_json, c.promos_json, c.screenshot_path, c.belt_end "
                         "FROM dwd_item_capture c LEFT JOIN dim_product p ON p.product_id = c.product_id "
                         "LEFT JOIN dim_shop sh ON sh.shop_id = COALESCE(c.shop_id, p.shop_id) "
                         "WHERE c.status IN ('complete', 'partial') ORDER BY c.observed_at")
@@ -277,13 +320,12 @@ def build_state():
     paused = paused_ids()
     meta = load_json(META, {})
     caps, sku_rows, image_rows, alerts = load_db()
-    hist_of, skus_of, price_of, images_of, alerts_of = {}, {}, {}, {}, {}
+    hist_of, skus_of, images_of, alerts_of = {}, {}, {}, {}
     for c in caps:
         c['time'] = utc_iso(c['observed_at'])
         hist_of.setdefault(c['watch_id'], []).append(c)
     for s in sku_rows:
         skus_of.setdefault((s['run_id'], s['watch_id']), []).append(s)
-        price_of[(s['run_id'], s['watch_id'], s['sku_id'])] = s
     for i in image_rows:
         images_of.setdefault((i['run_id'], i['watch_id']), []).append(i)
     for e in alerts:
@@ -295,7 +337,7 @@ def build_state():
     def shot(c):
         return f"api/shot/{c['run_id']}/{c['watch_id']}" if c['screenshot_path'] else None
 
-    products, changes = [], []
+    products, changes, histories = [], [], {}
     for row in rows:
         hist = hist_of.get(row['watch_id'], [])
         base = {'id': row['product_id'], 'watch_id': row['watch_id'], 'url': row['source_url'],
@@ -307,18 +349,19 @@ def build_state():
                              'galleries': [], 'extras': {}, 'last': None})
             continue
         latest = hist[-1]
+        snapshots = {c['time']: json.loads(c['promos_json']) for c in hist}
+        history = histories[row['watch_id']] = {}
+        for c in hist:
+            for s in skus_of.get((c['run_id'], c['watch_id']), []):
+                history.setdefault(s['sku_id'], {'id': s['sku_id'], 'obs': []})['obs'].append({
+                    'time': c['time'], 'name': s['sku_name'] or s['sku_id'], 'before': yuan(s['price_fen']),
+                    'displayed': yuan(s['sub_price_fen']), 'displayed_label': s['sub_price_label'],
+                    'method': '定时采集', 'coupon': None, 'stock': s['stock_text'],
+                    'activity': f"活动到{beijing(c['belt_end'])[5:]}" if c['belt_end'] else None,
+                    'offers': snapshots[c['time']]})
         skus = []
         for s in skus_of.get((latest['run_id'], latest['watch_id']), []):
-            obs_rows = []
-            for c in hist:
-                hit = price_of.get((c['run_id'], c['watch_id'], s['sku_id']))
-                if not hit:
-                    continue
-                obs_rows.append({'time': c['time'], 'method': '定时采集', 'before': yuan(hit['price_fen']),
-                                 'displayed': yuan(hit['sub_price_fen']), 'displayed_label': hit['sub_price_label'],
-                                 'coupon': None, 'stock': hit['stock_text'],
-                                 'activity': f"活动到{beijing(c['belt_end'])[5:]}" if c['belt_end'] else None,
-                                 'offers': json.loads(c['promos_json'])})
+            obs_rows = history[s['sku_id']]['obs']
             img = next((i['sha256'] for i in images_of.get((latest['run_id'], latest['watch_id']), [])
                         if i['role'] == 'sku' and i['sku_id'] == s['sku_id'] and i['status'] == 'ok'), None)
             skus.append({'id': s['sku_id'], 'name': s['sku_name'] or s['sku_id'], 'image': img, 'image_text': None,
@@ -327,7 +370,7 @@ def build_state():
         groups = {}
         for sk in skus:
             size_base, size = split_size(sk['name'])
-            sig = tuple((o['before'], o['displayed'], o.get('stock')) for o in sk['obs'])  # 价格和库存都一样才合并
+            sig = tuple((o['time'], o['before'], o['displayed'], o['displayed_label'], o.get('stock')) for o in sk['obs'])  # 价格和库存都一样才合并
             key = (size_base, sig) if size else (sk['id'],)
             g = groups.setdefault(key, {**sk, 'sizes': [], 'sku_ids': []})
             g['sku_ids'].append(sk['id'])
@@ -348,10 +391,11 @@ def build_state():
                 last_set = g
         evs = alerts_of.get(row['watch_id'], [])
         products.append({**base, 'title': latest['title'], 'shop': latest['shop_name'], 'shop_id': latest['shop_id'],
-                         'collected': True, 'skus': skus,
+                         'collected': True, 'skus': skus, 'cover': latest['cover_sha256'],
                          'sku_total': sku_total,
                          'galleries': galleries, 'last': latest['time'],
-                         'runs': [{'time': c['time'], 'pv': c['parser_version'], 'shot': shot(c)} for c in hist],
+                         'runs': [{'time': c['time'], 'pv': c['parser_version'], 'shot': shot(c),
+                                   'cover': c['cover_sha256'], 'offers': snapshots[c['time']]} for c in hist],
                          'props': next(({'time': c['time'], 'items': json.loads(c['props_json'])}
                                         for c in reversed(hist) if c['props_json'] and json.loads(c['props_json'])), None),
                          'extras': {'banner': shas(latest, 'banner'), 'detail': shas(latest, 'detail')},
@@ -399,34 +443,36 @@ def build_state():
         else:
             status = 'done' if len(ok) == len(ps) else 'partial'
             note = '全部成功' if len(ok) == len(ps) else f'{len(ps) - len(ok)}个没采成功'
-            if single:
-                note = f"新加商品：{(titles.get(ps[0]['watch_id']) or ps[0]['watch_id'])[:24]}"
+            if single and ok:
+                note = f"单件采集：{(titles.get(ps[0]['watch_id']) or ps[0]['watch_id'])[:24]}"
         batches.append({'id': d.name, 'time': started, 'method': method, 'products': len(ok),
                         'skus': skus, 'images': imgs, 'status': status, 'note': note})
     reviews, seen = [], set()
     for p in products:
-        g = p['galleries'][-1]['images'] if p['galleries'] else []
-        for pos, sha in enumerate(g[:1], 1):  # 只审主图（轮播图第一张）
-            f = VISION / f'{sha}.json'
-            if sha in seen or not f.exists():
-                continue
-            v = json.loads(f.read_text())
-            if v.get('status') != 'ok':
-                continue
-            seen.add(sha)
-            reviews.append({'sha': sha, 'role': '轮播图', 'position': pos, 'sku': None, 'product': p['title'],
-                            'product_id': p['id'], 'model': v['model'],
-                            'max': {'output': v['output'], 'cost': v.get('standard_cost_cny') or 0,
-                                    'seconds': v.get('elapsed_seconds')}})
+        sha = p.get('cover')
+        if not sha:
+            continue
+        f = VISION / f'{sha}.json'
+        if sha in seen or not f.exists():
+            continue
+        v = json.loads(f.read_text())
+        if v.get('status') != 'ok':
+            continue
+        seen.add(sha)
+        reviews.append({'sha': sha, 'role': '轮播图', 'position': 1, 'sku': None, 'product': p['title'],
+                        'product_id': p['id'], 'model': v['model'],
+                        'max': {'output': v['output'], 'cost': v.get('standard_cost_cny') or 0,
+                                'seconds': v.get('elapsed_seconds')}})
     reviewed, campaigns, today = load_reviews(), load_json(CAMPAIGNS, []), bj_today()
-    recaps = {'all': recap(products, None, meta, reviewed)}
+    recap_products = [{**p, 'skus': list(histories[p['watch_id']].values())} for p in products if p['collected']]
+    recaps = {'all': recap(recap_products, None, meta, reviewed)}
     for c in campaigns:
         c['stage'], c['product_ids'] = schedule.stage(c, today), schedule.products(c)
         ids = set(c['product_ids'])
-        recaps[c['id']] = recap([p for p in products if p['id'] in ids], c, meta, reviewed)
+        recaps[c['id']] = recap([p for p in recap_products if p['id'] in ids], c, meta, reviewed)
     return {'live': True, 'generated_at': time.time(), 'today': today, 'products': products, 'changes': changes,
             'batches': batches, 'reviews': reviews, 'reviewed': reviewed, 'campaigns': campaigns, 'recaps': recaps,
-            'rankings': load_rankings()}
+            'rankings': load_rankings(), 'agents': list(load_json(AGENTS, {}).values()), 'queues': queue_service().summary()}
 
 
 def state():
@@ -468,7 +514,7 @@ def add_products(text):
                 continue
             url, pid = parsed
             if pid in have:
-                results.append({'input': pid, 'ok': False, 'msg': '已经在监测'})
+                results.append({'input': pid, 'ok': False, 'msg': '已登记'})
                 continue
             n += 1
             row = dict.fromkeys(fields, '')
@@ -485,7 +531,6 @@ def add_products(text):
                 w.writerows(rows)
             read_watchlist(tmp)  # 写坏的清单会让整轮采集失败，先校验再替换
             tmp.replace(WATCHLIST)
-    # 采集改在家里电脑上跑（2026-11-14），服务器不再自己开淘宝；新加的商品在下一轮定时采集时采
     return results
 
 
@@ -583,7 +628,11 @@ def save_campaigns(body):
             if err:
                 raise ValueError('bad_link')
             links.append({'product_id': parsed[1], 'url': parsed[0]})
+        cadence = c.get('cadence') if c.get('cadence') in ('full', 'smart') else 'full'
+        core_top = int(c.get('core_top') or 5) if str(c.get('core_top') or '5').isdigit() else 5
+        core_top = core_top if core_top in (5, 10, 20) else 5
         out.append({'id': cid, 'name': name, 'brand': str(c.get('brand') or '').strip()[:20], 'start': start, 'end': end,
+                    'cadence': cadence, 'core_top': core_top,
                     'phases': phases, 'shops': shops, 'links': links, 'excluded': [str(x) for x in c.get('excluded') or []]})
     with LOCK:
         # 榜单读进来的商品由服务器维护，在锁里取最新的，免得冲掉刚写进来的榜单。
@@ -636,17 +685,18 @@ def export_xlsx():
     for col, w in zip('ABCDEFGHIJKL', [18, 16, 14, 36, 30, 9, 12, 9, 34, 40, 14, 14]):
         ws.column_dimensions[col].width = w
     r = 2
-    for p in state()['products']:
+    st = state()
+    for p in st['products']:
         for s in p['skus']:
             o = s['obs'][-1]
             ws.append([beijing(o['time']), p['shop'], p['id'], p['title'], s['name'], o['before'],
                        o['displayed_label'], o['displayed'], '；'.join(x['evidence'] for x in o['offers']),
-                       '；'.join(f"{m.get('type')}：{m.get('evidence_text')}" for sha in (p['galleries'][-1]['images'] if p['galleries'] else [])
+                       '；'.join(f"{m.get('type')}：{m.get('evidence_text')}" for sha in [p.get('cover')]
                                 for m in (reviewed.get(sha, {}).get('mechs') or []) if reviewed.get(sha, {}).get('verdict') == 'ok'),
                        o['stock'], ''])
             for c in ws[r]:
                 c.alignment = Alignment(vertical='center', wrap_text=True)
-            cover = s['image'] or next((g for g in (p['galleries'][-1]['images'] if p['galleries'] else [])), None)
+            cover = s['image'] or p.get('cover')
             f = image_file(cover) if cover else None  # 没有规格图就用当时最新的第一张主图
             if f:
                 im = Image.open(f).convert('RGB')
@@ -659,11 +709,15 @@ def export_xlsx():
             r += 1
     ws2 = wb.create_sheet('变化')
     ws2.append(['商品ID', '规格', '变化项', '之前', '之后', '差额（元）', '之前时间（北京）', '之后时间（北京）'])
-    for c in state()['changes']:
+    for c in st['changes']:
         ws2.append([c['product'], c['sku'], c['kind'], c['before'], c['after'], c['diff'], beijing(c['from']), beijing(c['to'])])
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
+
+
+class CampaignNotFound(LookupError):
+    pass
 
 
 def export_recap(cid, group):
@@ -673,7 +727,9 @@ def export_recap(cid, group):
     from openpyxl.styles import Alignment, Font
     from PIL import Image
     st = state()
-    data = st['recaps'].get(cid) or st['recaps']['all']
+    if cid not in st['recaps']:
+        raise CampaignNotFound(cid)
+    data = st['recaps'][cid]
     camp = next((c for c in st['campaigns'] if c['id'] == cid), None)
     rows = [r for r in data['rows'] if group is None or r['group'] == group]
     ids = {r['id'] for r in rows}
@@ -684,17 +740,18 @@ def export_recap(cid, group):
                '价格是代表规格在页面上显示的价格，标签照抄页面；没算进「可再享」的优惠'])
     ws.append(['主图', '竞品组', '店铺', '商品', '代表规格', '活动前价格', '活动期最低', '最低出现时间（北京）', '最大降幅（元）',
                '降幅%', '最近一次价格标签', '最近一次价格', '优惠前', '用过的玩法（页面优惠）', '主图上写的机制（已审核）',
-               '玩法变动次数', '主图更换次数'])
+               '玩法变动次数', '主图更换次数', '末轮时间（北京）', '有价轮次', '采到商品轮次', '活动前价格标签', '最低价标签'])
     for c in ws[2]:
         c.font = Font(bold=True)
-    for col, w in zip('ABCDEFGHIJKLMNOPQ', [14, 12, 16, 36, 24, 11, 11, 18, 12, 8, 14, 11, 9, 44, 40, 11, 11]):
+    for col, w in zip('ABCDEFGHIJKLMNOPQRSTUV', [14, 12, 16, 36, 24, 11, 11, 18, 12, 8, 14, 11, 9, 44, 40, 11, 11, 21, 12, 15, 20, 20]):
         ws.column_dimensions[col].width = w
     for n, r in enumerate(rows, 3):
         base, low, now = r['baseline'] or {}, r['low'] or {}, r['now'] or {}
-        ws.append(['', r['group'], r['shop'], r['title'], r['rep']['name'] + ('（自动选的最低价规格）' if r['rep']['auto'] else ''),
+        ws.append(['', r['group'], r['shop'], r['title'], r['rep']['name'] + ('（自动选的最低价规格）' if r['rep']['auto'] and r['low'] else ''),
                    base.get('price'), low.get('price'), beijing(low['time']) if low else None, r['drop'], r['drop_pct'],
                    now.get('label'), now.get('price'), now.get('before'), '；'.join(r['used']), '；'.join(r['image_mechs']),
-                   r['promo_changes'], r['cover_changes']])
+                   r['promo_changes'], r['cover_changes'], beijing(r['last_time']), r['priced_runs'], r['total_runs'],
+                   base.get('label'), low.get('label')])
         for c in ws[n]:
             c.alignment = Alignment(vertical='center', wrap_text=True)
         f = image_file(r['cover']) if r['cover'] else None
@@ -706,7 +763,9 @@ def export_recap(cid, group):
             buf.seek(0)
             ws.add_image(XLImage(buf), f'A{n}')
             ws.row_dimensions[n].height = 72
+    ws.freeze_panes = 'E3'
     ws2 = wb.create_sheet('按天价格')
+    ws2.freeze_panes = 'C2'
     ws2.append(['商品', '代表规格'] + data['days'])
     for r in rows:
         ws2.append([r['title'], r['rep']['name']] + [(r['days'].get(d) or {}).get('price') for d in data['days']])
@@ -786,7 +845,16 @@ class Handler(BaseHTTPRequestHandler):
                                  {'Content-Disposition': "attachment; filename*=UTF-8''%E7%AB%9E%E5%93%81%E7%9B%91%E6%B5%8B.xlsx"})
             if path == '/api/ingest/watchlist':
                 ingest_check(self, 'GET', path, b'')
-                return self.send(200, {'rows': ingest_service().watchlist(), 'server_time': time.time()},
+                return self.send(200, {'rows': ingest_service().watchlist(), 'active_count': len(active_rows()),
+                                       'server_time': time.time()}, extra={'Cache-Control': 'no-store'})
+            if path == '/api/ingest/probe':
+                ingest_check(self, 'GET', path, b'')
+                q = parse_qs(urlsplit(self.path).query)
+                limit = int(q.get('limit', ['1'])[0]) if q.get('limit', ['1'])[0].isdigit() else 1
+                due = due_rows()
+                rows = ingest_service().probe_watchlist(limit)
+                return self.send(200, {'rows': rows, 'source_reason': 'due' if due else 'probe_fallback',
+                                       'active_count': len(active_rows()), 'server_time': time.time()},
                                  extra={'Cache-Control': 'no-store'})
             if path == '/api/ingest/shops':
                 ingest_check(self, 'GET', path, b'')
@@ -797,6 +865,8 @@ class Handler(BaseHTTPRequestHandler):
                                  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                                  {'Content-Disposition': "attachment; filename*=UTF-8''%E6%B4%BB%E5%8A%A8%E5%A4%8D%E7%9B%98.xlsx"})
             self.send(404, {'error': 'not_found'})
+        except CampaignNotFound:
+            self.send(404, {'error': 'campaign_not_found'})
         except PermissionError as exc:
             self.send(403, {'error': str(exc)[:40]})
         except Exception as exc:
@@ -812,14 +882,59 @@ class Handler(BaseHTTPRequestHandler):
                 raw = self.rfile.read(size)
                 ingest_check(self, 'POST', path, raw)
                 payload = json.loads(raw or b'{}')
+                if path == '/api/ingest/queue/start':
+                    mode = payload.get('mode') if payload.get('mode') in ('scheduled', 'probe') else 'scheduled'
+                    limit = int(payload.get('limit') or 0)
+                    agent = payload.get('agent')
+                    account_id = payload.get('account_id') or 'default_88vip'
+                    touch_agent(agent, account_id, payload.get('version'), 'queue_start', mode)
+                    today = bj_today()
+                    due = due_rows()
+                    if mode == 'probe':
+                        rows = due if due else active_rows()
+                        source_reason = 'due' if due else 'probe_fallback'
+                    else:
+                        rows = due
+                        source_reason = 'due'
+                    if limit > 0:
+                        rows = rows[:limit]
+                    tiers = schedule.item_tiers(load_json(CAMPAIGNS, []), today, list_changed=ranking_changed_today(today))
+                    out = queue_service().start(rows, mode=mode, agent=agent, account_id=account_id,
+                                                source_reason=source_reason, resume_run_id=payload.get('resume_run_id'),
+                                                tiers=tiers)
+                    return self.send(200, out)
+                if path == '/api/ingest/queue/claim':
+                    touch_agent(payload.get('agent'), payload.get('account_id'), payload.get('version'),
+                                'queue_claim', str(payload.get('run_id') or ''))
+                    out = queue_service().claim(payload.get('run_id'), payload.get('agent'), payload.get('count', 1))
+                    return self.send(200, out)
+                if path == '/api/ingest/queue/finish':
+                    touch_agent(payload.get('agent'), payload.get('account_id'), payload.get('version'),
+                                'queue_finish', str(payload.get('stopped') or 'ok'))
+                    closed = queue_service().close(payload.get('run_id'), payload.get('stopped'))
+                    if not closed:
+                        return self.send(200, ingest_service().finish(payload))
+                    fin_payload = {**payload, 'products': closed['products'], 'stopped': closed['stopped'],
+                                   'account_id': closed.get('account_id') or payload.get('account_id')}
+                    out = ingest_service().finish(fin_payload)
+                    out['remaining_rows'] = closed.get('remaining_rows') or []
+                    return self.send(200, out)
                 if path == '/api/ingest/item':
+                    touch_agent(payload.get('agent'), payload.get('account_id'), payload.get('version'),
+                                'item', str(payload.get('watch_id') or ''))
                     out = ingest_service().item(payload)
+                    queue_service().complete(payload.get('run_id'), payload.get('watch_id'), out['status'])
                     _cache['key'] = None
                     return self.send(200, out)
                 if path == '/api/ingest/ranking':
+                    touch_agent(payload.get('agent'), payload.get('account_id'), payload.get('version'),
+                                'ranking', str(payload.get('key') or ''))
                     out = save_ranking(payload)
                     return self.send(200, out)
                 if path == '/api/ingest/finish':
+                    touch_agent(payload.get('agent'), payload.get('account_id'), payload.get('version'),
+                                'finish', str(payload.get('stopped') or 'ok'))
+                    queue_service().close(payload.get('run_id'), payload.get('stopped'))
                     return self.send(200, ingest_service().finish(payload))
                 return self.send(404, {'error': 'not_found'})
             if size > 20000:

@@ -10,7 +10,8 @@ async function render() {
   stateRow.classList.toggle('hidden', !busy);
   if (busy) {
     const r = s.running;
-    const progress = r.total ? `${r.phase === 'shops' ? '读榜' : '采商品'} ${r.done || 0}/${r.total}${r.currentId ? ' · ' + r.currentId : ''}` : '正在初始化，请不要关闭弹出窗口';
+    const phaseLabel = r.phase === 'shops' ? '读榜' : r.phase === 'break' ? '微批次休眠' : '采商品';
+    const progress = r.total ? `${phaseLabel} ${r.done || 0}/${r.total}${r.currentId ? ' · ' + r.currentId : ''}` : '正在初始化，请不要关闭弹出窗口';
     document.getElementById('state').textContent = progress;
   }
   for (const id of ['try1', 'all', 'shop-read', 'resume']) document.getElementById(id).disabled = !!busy;
@@ -20,9 +21,9 @@ async function render() {
     if (!s.diag.ok) {
       diagEl.textContent = `${bj(s.diag.at)} 服务器检查失败：${s.diag.error}`;
     } else if (s.diag.due === 0 && s.diag.shops === 0) {
-      diagEl.textContent = `${bj(s.diag.at)} 服务器正常 · 淘宝Cookie:${s.diag.nicksCount ? '已登录' : '未发现'} · 当前待采 0 个（无覆盖今天的监测活动，请到网页新建/延长活动）`;
+      diagEl.textContent = `${bj(s.diag.at)} 服务器正常 · 节点:${s.diag.agent || '—'} · 淘宝Cookie:${s.diag.nicksCount ? '已登录' : '未发现'} · 活动待采 0（已登记 ${s.diag.active || 0} 个，可直接点「试采1个商品」）`;
     } else {
-      diagEl.textContent = `${bj(s.diag.at)} 服务器正常 · 淘宝Cookie:${s.diag.nicksCount ? '已登录' : '未发现'} · 待读店 ${s.diag.shops} 家，待采商品 ${s.diag.due} 个`;
+      diagEl.textContent = `${bj(s.diag.at)} 服务器正常 · 节点:${s.diag.agent || '—'} · 淘宝Cookie:${s.diag.nicksCount ? '已登录' : '未发现'} · 待读店 ${s.diag.shops} 家，待采商品 ${s.diag.due} 个`;
     }
   }
 

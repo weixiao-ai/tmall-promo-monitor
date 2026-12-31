@@ -66,7 +66,7 @@ class CampaignFlowTest(unittest.TestCase):
         self.save(links=[])
         hk = {'rank': 1, 'itemId': '1', 'title': '天猫国际', 'sourceUrl': 'https://detail.tmall.hk/hk/item.htm?id=1'}
         out = web.save_ranking({'key': web.shops_due()[0]['key'], 'status': 'ok', 'items': [hk, item(2, '17798564300')]})
-        self.assertEqual(out, {'new': 1, 'skipped': 1})
+        self.assertEqual(out, {'new': 1, 'skipped': 1, 'changed': 1})
         self.assertEqual([r['product_id'] for r in web.due_rows()], ['17798564300'])
 
     def test_ranking_for_shop_removed_meanwhile_is_ignored_not_error(self):

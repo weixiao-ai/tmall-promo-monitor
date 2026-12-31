@@ -18,6 +18,11 @@ def ranked(*ids):
 
 
 class ScheduleTest(unittest.TestCase):
+    def test_skipped_link_does_not_promote_fourth_rank(self):
+        c = camp()
+        sch.apply_ranking([c], sch.shop_key(OLAY['url'], ''), ranked('1','2','3','4')[1:], '2026-12-01')
+        self.assertEqual(set(c['members']), {'2','3'})
+
     def test_stage_follows_dates_with_seven_days_before(self):
         c = camp()
         self.assertEqual(sch.stage(c, '2026-11-23'), 'waiting')

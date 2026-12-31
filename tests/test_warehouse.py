@@ -127,6 +127,9 @@ class ChangeRows(unittest.TestCase):
         e = events[0]
         self.assertEqual((e['diff_fen'], e['display_changed'], e['prev_run_id']), (-500, True, '20261201T010000Z'))
 
+    def test_missing_display_amount_is_not_a_price_change(self):
+        self.assertEqual(change_rows([run(1), run(2, {'s1': (50500, None)}), run(3)]), [])
+
     def test_only_before_price_change_is_not_display_change(self):
         e = change_rows([run(1), run(2, {'s1': (52000, 40400)})])[0]
         self.assertEqual((e['change_type'], e['display_changed'], e['diff_fen']), ('改价', False, 1500))

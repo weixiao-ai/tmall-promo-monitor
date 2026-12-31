@@ -29,6 +29,8 @@ PROMO_TYPES = {'DAILY_COUPON': '优惠', 'ACTIVITIES': '活动'}
 
 
 def fen(text):
+    if type(text) is int and text >= 0:
+        return text
     return int(text) if isinstance(text, str) and text.isdigit() else None
 
 
